@@ -21,7 +21,9 @@ export default function LayoutManager({ children }: { children: React.ReactNode 
       <CartProvider>
         <WishlistProvider>
           {!hideNav && <Navbar />}
-          {children}
+          <main className={!hideNav ? "pt-14 min-h-[calc(100vh-3.5rem)]" : "min-h-screen"}>
+            {children}
+          </main>
           {!hideNav && <Footer />}
         </WishlistProvider>
       </CartProvider>

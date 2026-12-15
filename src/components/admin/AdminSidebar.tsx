@@ -2,7 +2,7 @@
 "use client"
 
 import React from "react"
-import { Gauge, ShoppingCart, Package, User, Settings, Users, ShoppingBag } from "lucide-react"
+import { Gauge, ShoppingCart, Package, Users, ShoppingBag } from "lucide-react"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 
 const dashboardItems = [
@@ -30,11 +30,6 @@ const dashboardItems = [
         title: "Users",
         url: "/admin/users",
         icon: Users
-    },
-    {
-        title: "Settings",
-        url: "#",
-        icon: Settings
     },
 ]
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "@/lib/frontend/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   Edit,
   DollarSign,
   ShoppingCart,
+  Loader2,
 } from "lucide-react";
 import {
   Select,
@@ -44,6 +45,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
+type OrderItemDetail = {
+  name: string;
+  price: number;
+  quantity: number;
+};
+
 type Order = {
   id: string;
   orderId: string;
@@ -51,80 +58,22 @@ type Order = {
   customerEmail: string;
   status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  paymentMethod?: string;
   total: number;
   items: number;
+  itemsList?: OrderItemDetail[];
   createdAt: string;
   updatedAt: string;
   shippingAddress: string;
+  shippingAddressFull?: {
+    fullname?: string;
+    address?: string;
+    city?: string;
+    postalCode?: string;
+    country?: string;
+    phone?: string;
+  };
 };
-
-const mockOrders: Order[] = [
-  {
-    id: "1",
-    orderId: "ORD-2024-001",
-    customerName: "Priya Sharma",
-    customerEmail: "priya@example.com",
-    status: "delivered",
-    paymentStatus: "paid",
-    total: 45000,
-    items: 3,
-    createdAt: "2024-02-01T10:00:00",
-    updatedAt: "2024-02-03T15:30:00",
-    shippingAddress: "Mumbai, Maharashtra",
-  },
-  {
-    id: "2",
-    orderId: "ORD-2024-002",
-    customerName: "Amit Singh",
-    customerEmail: "amit@example.com",
-    status: "shipped",
-    paymentStatus: "paid",
-    total: 15000,
-    items: 1,
-    createdAt: "2024-02-03T14:20:00",
-    updatedAt: "2024-02-04T09:15:00",
-    shippingAddress: "Delhi, Delhi",
-  },
-  {
-    id: "3",
-    orderId: "ORD-2024-003",
-    customerName: "Rahul Kumar",
-    customerEmail: "rahul@example.com",
-    status: "confirmed",
-    paymentStatus: "paid",
-    total: 85000,
-    items: 5,
-    createdAt: "2024-02-04T16:45:00",
-    updatedAt: "2024-02-04T17:00:00",
-    shippingAddress: "Bangalore, Karnataka",
-  },
-  {
-    id: "4",
-    orderId: "ORD-2024-004",
-    customerName: "Sneha Patel",
-    customerEmail: "sneha@example.com",
-    status: "pending",
-    paymentStatus: "pending",
-    total: 12000,
-    items: 2,
-    createdAt: "2024-02-05T11:30:00",
-    updatedAt: "2024-02-05T11:30:00",
-    shippingAddress: "Pune, Maharashtra",
-  },
-  {
-    id: "5",
-    orderId: "ORD-2024-005",
-    customerName: "Vikram Reddy",
-    customerEmail: "vikram@example.com",
-    status: "cancelled",
-    paymentStatus: "refunded",
-    total: 25000,
-    items: 2,
-    createdAt: "2024-02-02T09:00:00",
-    updatedAt: "2024-02-02T18:00:00",
-    shippingAddress: "Hyderabad, Telangana",
-  },
-];
 
 const statusConfig = {
   pending: {
@@ -166,14 +115,11 @@ export default function OrdersManagementPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [viewingOrder, setViewingOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [newPaymentStatus, setNewPaymentStatus] = useState<Order["paymentStatus"]>("pending");
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiClient<{ orders: any[] }>("/api/orders?admin=true&limit=100");
@@ -181,25 +127,36 @@ export default function OrdersManagementPage() {
         // Map API response to UI Order type
         const mappedOrders = data.orders.map((o: any) => ({
           id: o._id,
-          orderId: o._id.substring(0, 8).toUpperCase(), // Fake pretty ID
-          customerName: o.user?.name || "Unknown", // Populate user name needed in API!
+          orderId: o._id.substring(0, 8).toUpperCase(),
+          customerName: o.user?.name || "Unknown",
           customerEmail: o.user?.email || "Unknown",
-          status: o.status.toLowerCase(), // API returns UPPERCASE enum
+          status: o.status.toLowerCase(),
           paymentStatus: o.paymentStatus || (o.isPaid ? "paid" : "pending"),
+          paymentMethod: o.paymentMethod || "COD",
           total: o.totalAmount,
           items: o.items.length,
+          itemsList: (o.items || []).map((i: any) => ({
+            name: i.name,
+            price: i.price,
+            quantity: i.quantity,
+          })),
           createdAt: o.createdAt,
           updatedAt: o.updatedAt,
-          shippingAddress: `${o.shippingAddress?.city}, ${o.shippingAddress?.state}`
+          shippingAddress: `${o.shippingAddress?.city || ""}${o.shippingAddress?.postalCode ? `, ${o.shippingAddress.postalCode}` : ""}`,
+          shippingAddressFull: o.shippingAddress,
         }));
         setOrders(mappedOrders);
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch orders");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
@@ -267,6 +224,14 @@ export default function OrdersManagementPage() {
     setNewStatus(order.status);
     setNewPaymentStatus(order.paymentStatus);
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -507,7 +472,12 @@ export default function OrdersManagementPage() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center justify-end gap-2">
-                            <Button variant="ghost" size="icon" title="View Details">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setViewingOrder(order)}
+                              title="View Details"
+                            >
                               <Eye className="h-4 w-4" />
                             </Button>
                             <Button
@@ -585,6 +555,70 @@ export default function OrdersManagementPage() {
             </Button>
             <Button onClick={handleUpdateStatus}>Update Status</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Order Details Dialog */}
+      <Dialog open={!!viewingOrder} onOpenChange={() => setViewingOrder(null)}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Order #{viewingOrder?.orderId}</DialogTitle>
+            <DialogDescription>
+              {viewingOrder?.customerName} ({viewingOrder?.customerEmail})
+            </DialogDescription>
+          </DialogHeader>
+          {viewingOrder && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary" className="capitalize">
+                  Status: {viewingOrder.status}
+                </Badge>
+                <Badge variant="outline" className="capitalize">
+                  Payment: {viewingOrder.paymentStatus} ({viewingOrder.paymentMethod || "COD"})
+                </Badge>
+              </div>
+
+              {viewingOrder.shippingAddressFull && (
+                <div className="rounded-lg border p-3 text-sm space-y-1">
+                  <p className="font-semibold">Shipping Address</p>
+                  <p>{viewingOrder.shippingAddressFull.fullname}</p>
+                  <p className="text-muted-foreground">
+                    {viewingOrder.shippingAddressFull.address}, {viewingOrder.shippingAddressFull.city} -{" "}
+                    {viewingOrder.shippingAddressFull.postalCode}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Phone: {viewingOrder.shippingAddressFull.phone}
+                  </p>
+                </div>
+              )}
+
+              {viewingOrder.itemsList && viewingOrder.itemsList.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-semibold text-sm">Items</p>
+                  <div className="divide-y rounded-lg border">
+                    {viewingOrder.itemsList.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 text-sm gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium truncate">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Qty: {item.quantity} × ₹{item.price.toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <span className="font-medium shrink-0">
+                          ₹{(item.price * item.quantity).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-between border-t pt-3 font-bold">
+                <span>Total Amount</span>
+                <span>₹{viewingOrder.total.toLocaleString("en-IN")}</span>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

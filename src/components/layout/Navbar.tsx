@@ -27,6 +27,7 @@ import { ModeToggle } from "@/components/theme/ModeToggle";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 
+import { useState } from "react";
 import { useCategories } from "@/hooks/useCategories";
 import { useCart } from "@/hooks/useCart";
 import { useWishlist } from "@/hooks/useWishlist";
@@ -38,6 +39,7 @@ export function Navbar() {
   const { categories, loading: categoriesLoading } = useCategories();
   const { totalItems } = useCart();
   const { wishlist } = useWishlist();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <header className="w-full border-b fixed top-0 z-50 shadow-sm bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
@@ -156,8 +158,7 @@ export function Navbar() {
                         My Account
                       </MenubarItem>
                     </Link>
-                    {/* @ts-ignore */}
-                    {session.user?.role === "ADMIN" && (
+                    {(session.user as { role?: string })?.role === "ADMIN" && (
                       <>
                         <MenubarSeparator />
                         <Link href="/admin/products">
@@ -197,7 +198,7 @@ export function Navbar() {
 
           {/* MOBILE MENU */}
           <div className="md:hidden flex items-center">
-            <Sheet>
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
                 <button className="p-2 outline-none hover:bg-accent rounded-md">
                   <MenuIcon size={24} />
@@ -212,6 +213,7 @@ export function Navbar() {
                   {/* Home Link */}
                   <Link
                     href="/"
+                    onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                   >
                     <HomeIcon size={20} /> Home
@@ -220,6 +222,7 @@ export function Navbar() {
                   {/* All Products Link */}
                   <Link
                     href="/collection"
+                    onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                   >
                     <PackageIcon size={20} /> All Products
@@ -244,6 +247,7 @@ export function Navbar() {
                           <Link
                             key={category._id}
                             href={`/collection/category/${category.slug}`}
+                            onClick={() => setMobileMenuOpen(false)}
                             className="flex items-center justify-between gap-2 text-base font-medium p-3 pl-6 hover:bg-accent rounded-md transition-colors"
                           >
                             <span className="flex items-center gap-2">
@@ -261,6 +265,7 @@ export function Navbar() {
                   {session && (
                     <Link
                       href="/wishlist"
+                      onClick={() => setMobileMenuOpen(false)}
                       className="flex items-center justify-between gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors mt-2"
                     >
                       <span className="flex items-center gap-2">
@@ -278,6 +283,7 @@ export function Navbar() {
                   {session && (
                     <Link
                       href="/cart"
+                      onClick={() => setMobileMenuOpen(false)}
                       className="flex items-center justify-between gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors mt-2"
                     >
                       <span className="flex items-center gap-2">
@@ -301,21 +307,25 @@ export function Navbar() {
                       </div>
                       <Link
                         href="/account"
+                        onClick={() => setMobileMenuOpen(false)}
                         className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                       >
                         <LayoutDashboardIcon size={20} /> Account
                       </Link>
-                      {/* @ts-ignore */}
-                      {session.user?.role === "ADMIN" && (
+                      {(session.user as { role?: string })?.role === "ADMIN" && (
                         <Link
                           href="/admin/products"
+                          onClick={() => setMobileMenuOpen(false)}
                           className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                         >
                           <PackageIcon size={20} /> Admin Panel
                         </Link>
                       )}
                       <button
-                        onClick={() => signOut({ callbackUrl: "/" })}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          signOut({ callbackUrl: "/" });
+                        }}
                         className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors text-destructive"
                       >
                         <LogOutIcon size={20} /> Logout
@@ -325,12 +335,14 @@ export function Navbar() {
                     <>
                       <Link
                         href="/login"
+                        onClick={() => setMobileMenuOpen(false)}
                         className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                       >
                         <LogInIcon size={20} /> Login
                       </Link>
                       <Link
                         href="/signup"
+                        onClick={() => setMobileMenuOpen(false)}
                         className="flex items-center gap-2 text-base font-medium p-3 hover:bg-accent rounded-md transition-colors"
                       >
                         <UserIcon size={20} /> Register

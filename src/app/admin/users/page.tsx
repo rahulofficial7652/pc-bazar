@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "@/lib/frontend/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,11 @@ import {
     Users,
     Search,
     UserCheck,
-    UserX,
     ShoppingBag,
     Eye,
     Ban,
     CheckCircle,
+    Loader2,
 } from "lucide-react";
 import {
     Select,
@@ -48,62 +48,6 @@ type User = {
     cartCount: number;
 };
 
-// Mock users data
-const mockUsers: User[] = [
-    {
-        id: "1",
-        name: "Rahul Kumar",
-        email: "rahul@example.com",
-        role: "ADMIN",
-        isActive: true,
-        createdAt: "2024-01-15",
-        lastLogin: "2024-02-05",
-        ordersCount: 5,
-        totalSpent: 125000,
-        wishlistCount: 3,
-        cartCount: 1,
-    },
-    {
-        id: "2",
-        name: "Priya Sharma",
-        email: "priya@example.com",
-        role: "USER",
-        isActive: true,
-        createdAt: "2024-01-20",
-        lastLogin: "2024-02-04",
-        ordersCount: 3,
-        totalSpent: 45000,
-        wishlistCount: 8,
-        cartCount: 2,
-    },
-    {
-        id: "3",
-        name: "Amit Singh",
-        email: "amit@example.com",
-        role: "USER",
-        isActive: true,
-        createdAt: "2024-01-25",
-        lastLogin: "2024-02-03",
-        ordersCount: 1,
-        totalSpent: 15000,
-        wishlistCount: 5,
-        cartCount: 0,
-    },
-    {
-        id: "4",
-        name: "Sneha Patel",
-        email: "sneha@example.com",
-        role: "USER",
-        isActive: false,
-        createdAt: "2024-02-01",
-        lastLogin: "2024-02-02",
-        ordersCount: 0,
-        totalSpent: 0,
-        wishlistCount: 2,
-        cartCount: 1,
-    },
-];
-
 export default function UsersManagementPage() {
     const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
@@ -111,21 +55,21 @@ export default function UsersManagementPage() {
     const [roleFilter, setRoleFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
 
-    useEffect(() => {
-        fetchUsers();
-    }, []);
-
-    const fetchUsers = async () => {
+    const fetchUsers = useCallback(async () => {
         setLoading(true);
         try {
             const data = await apiClient<{ users: User[] } | User[]>("/api/admin/users");
             if (data) setUsers(Array.isArray(data) ? data : data.users || []);
-        } catch (error) {
+        } catch {
             toast.error("Failed to fetch users");
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        fetchUsers();
+    }, [fetchUsers]);
 
     const filteredUsers = users.filter((user) => {
         const matchesSearch =
@@ -173,6 +117,14 @@ export default function UsersManagementPage() {
             .toUpperCase()
             .slice(0, 2);
     };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">

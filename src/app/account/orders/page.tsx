@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { apiClient } from "@/lib/frontend/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,16 @@ import {
     XCircle,
     Clock,
     Eye,
+    Loader2,
 } from "lucide-react";
 import Link from "next/link";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import {
     Select,
     SelectContent,
@@ -58,6 +67,7 @@ export default function OrdersPage() {
     const [statusFilter, setStatusFilter] = useState("all");
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
 
     useEffect(() => {
         const fetchOrders = async () => {
@@ -70,16 +80,21 @@ export default function OrdersPage() {
                         orderId: o._id.substring(0, 8).toUpperCase(),
                         date: o.createdAt,
                         status: o.status.toLowerCase(),
+                        paymentStatus: o.paymentStatus || (o.isPaid ? "paid" : "pending"),
+                        paymentMethod: o.paymentMethod || "COD",
+                        shippingAddress: o.shippingAddress,
                         total: o.totalAmount,
                         items: o.items.length,
                         products: o.items.map((i: any) => ({
                             name: i.name,
-                            image: i.image || "https://placehold.co/80x80/png?text=Product"
+                            price: i.price,
+                            quantity: i.quantity,
+                            image: i.image || ""
                         }))
                     }));
                     setOrders(mappedOrders);
                 }
-            } catch (error) {
+            } catch {
                 toast.error("Failed to load your orders");
             } finally {
                 setLoading(false);
@@ -96,7 +111,11 @@ export default function OrdersPage() {
     });
 
     if (loading) {
-        return <div className="p-8 text-center">Loading orders...</div>;
+        return (
+            <div className="flex items-center justify-center min-h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
     }
 
     return (
@@ -194,16 +213,17 @@ export default function OrdersPage() {
                                         <div className="flex gap-4">
                                             {order.products.length > 0 && (
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-16 h-16 rounded overflow-hidden bg-gray-100 flex items-center justify-center">
-                                                        {/* Simple Image Placeholder check */}
-                                                        {order.products[0].image && order.products[0].image.startsWith('http') ? (
-                                                            <img
+                                                    <div className="relative w-16 h-16 rounded overflow-hidden bg-muted flex items-center justify-center shrink-0">
+                                                        {order.products[0].image ? (
+                                                            <Image
                                                                 src={order.products[0].image}
                                                                 alt={order.products[0].name}
-                                                                className="w-full h-full object-cover"
+                                                                fill
+                                                                sizes="64px"
+                                                                className="object-cover"
                                                             />
                                                         ) : (
-                                                            <Package className="text-gray-400" />
+                                                            <Package className="text-muted-foreground" />
                                                         )}
                                                     </div>
                                                     <div>
@@ -223,13 +243,14 @@ export default function OrdersPage() {
                                                 <p className="text-xl font-bold">₹{order.total.toLocaleString()}</p>
                                             </div>
                                             <div className="flex gap-2">
-                                                <Button variant="outline" size="sm">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setSelectedOrder(order)}
+                                                >
                                                     <Eye className="h-4 w-4 mr-2" />
                                                     View Details
                                                 </Button>
-                                                {order.status === "delivered" && (
-                                                    <Button size="sm">Buy Again</Button>
-                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -289,6 +310,79 @@ export default function OrdersPage() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Order Details Dialog */}
+            <Dialog open={!!selectedOrder} onOpenChange={() => setSelectedOrder(null)}>
+                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>Order #{selectedOrder?.orderId}</DialogTitle>
+                        <DialogDescription>
+                            {selectedOrder?.date
+                                ? `Placed on ${new Date(selectedOrder.date).toLocaleDateString("en-IN", {
+                                      day: "numeric",
+                                      month: "long",
+                                      year: "numeric",
+                                  })}`
+                                : ""}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {selectedOrder && (
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap gap-2">
+                                <Badge variant="secondary" className="capitalize">
+                                    Status: {selectedOrder.status}
+                                </Badge>
+                                <Badge variant="outline" className="capitalize">
+                                    Payment: {selectedOrder.paymentStatus} ({selectedOrder.paymentMethod})
+                                </Badge>
+                            </div>
+
+                            {selectedOrder.shippingAddress && (
+                                <div className="rounded-lg border p-3 text-sm space-y-1">
+                                    <p className="font-semibold">Shipping Address</p>
+                                    <p>{selectedOrder.shippingAddress.fullname}</p>
+                                    <p className="text-muted-foreground">
+                                        {selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city} -{" "}
+                                        {selectedOrder.shippingAddress.postalCode}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Phone: {selectedOrder.shippingAddress.phone}
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="space-y-2">
+                                <p className="font-semibold text-sm">Items</p>
+                                <div className="divide-y rounded-lg border">
+                                    {selectedOrder.products.map((item: any, idx: number) => (
+                                        <div key={idx} className="flex items-center justify-between p-3 text-sm gap-3">
+                                            <div className="min-w-0">
+                                                <p className="font-medium truncate">{item.name}</p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Qty: {item.quantity || 1}
+                                                    {item.price !== undefined
+                                                        ? ` × ₹${Number(item.price).toLocaleString("en-IN")}`
+                                                        : ""}
+                                                </p>
+                                            </div>
+                                            {item.price !== undefined && (
+                                                <span className="font-medium shrink-0">
+                                                    ₹{(Number(item.price) * (item.quantity || 1)).toLocaleString("en-IN")}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex justify-between border-t pt-3 font-bold">
+                                <span>Total Amount</span>
+                                <span>₹{Number(selectedOrder.total).toLocaleString("en-IN")}</span>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

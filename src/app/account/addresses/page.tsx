@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "@/lib/frontend/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -66,11 +66,7 @@ export default function AddressesPage() {
         isDefault: false,
     });
 
-    useEffect(() => {
-        fetchAddresses();
-    }, []);
-
-    const fetchAddresses = async () => {
+    const fetchAddresses = useCallback(async () => {
         setLoading(true);
         try {
             const data = await apiClient<{ addresses: any[] }>("/api/user/addresses");
@@ -89,12 +85,16 @@ export default function AddressesPage() {
                 }));
                 setAddresses(mapped);
             }
-        } catch (error) {
+        } catch {
             toast.error("Failed to load addresses");
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        fetchAddresses();
+    }, [fetchAddresses]);
 
     const handleOpenDialog = (address?: Address) => {
         if (address) {
@@ -190,7 +190,11 @@ export default function AddressesPage() {
     };
 
     if (loading) {
-        return <div className="p-8 text-center">Loading addresses...</div>;
+        return (
+            <div className="flex items-center justify-center min-h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        );
     }
 
     return (

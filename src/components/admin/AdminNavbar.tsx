@@ -7,13 +7,12 @@ import {
   MenubarMenu,
   MenubarTrigger,
 } from "@/components/ui/menubar";
-import { LucideIcon, HomeIcon, CpuIcon } from "lucide-react";
+import { LucideIcon, HomeIcon, PackageIcon } from "lucide-react";
 import { ModeToggle } from "../theme/ModeToggle";
 import { SidebarTrigger } from "../ui/sidebar";
 import Link from "next/link";
 import LogoutButton from "../logout";
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 
 interface NavItem {
@@ -32,14 +31,13 @@ interface AdminNavbarProps {
 
 const defaultMenuItems: NavItem[] = [
   { label: "Home", href: "/admin", icon: HomeIcon },
-  { label: "Products", children: [{ label: "Custom PC", href: "/pc", icon: CpuIcon }] }
+  { label: "Products", href: "/admin/products", icon: PackageIcon },
 ]
 
 export function AdminNavbar({ 
   menuItems = defaultMenuItems, 
   rightMenuItems 
 }: AdminNavbarProps) {
-  const router = useRouter();
 
   const handleLogout = async () => {
     try {

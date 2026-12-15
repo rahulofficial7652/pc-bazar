@@ -205,7 +205,7 @@ export default function CheckoutPage() {
     const totalAmount = subtotal * 1.18;
 
     return (
-        <div className="container mx-auto px-4 py-8 max-w-6xl mt-12">
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
             <div className="mb-8 flex items-center justify-between">
                 <div>
                     <h1 className="text-3xl font-bold">Checkout</h1>

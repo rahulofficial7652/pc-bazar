@@ -25,7 +25,8 @@ import {
     Shield,
     Truck,
     CheckCircle2,
-    Star,
+    Minus,
+    Plus,
     MapPin,
     Phone,
 } from "lucide-react";
@@ -165,9 +166,38 @@ export default function ProductDetailPage() {
                             )}
 
                             {/* Action Buttons */}
-                            <div className="flex gap-2 mt-4">
+                            <div className="flex flex-wrap items-center gap-2 mt-4">
+                                <div className="flex items-center rounded-md border bg-background">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-10 w-10 rounded-r-none"
+                                        aria-label="Decrease quantity"
+                                        disabled={quantity <= 1 || product.stock <= 0}
+                                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                    >
+                                        <Minus className="h-4 w-4" />
+                                    </Button>
+                                    <span className="w-10 text-center text-sm font-semibold tabular-nums">
+                                        {quantity}
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-10 w-10 rounded-l-none"
+                                        aria-label="Increase quantity"
+                                        disabled={quantity >= product.stock || product.stock <= 0}
+                                        onClick={() =>
+                                            setQuantity((q) => Math.min(product.stock, q + 1))
+                                        }
+                                    >
+                                        <Plus className="h-4 w-4" />
+                                    </Button>
+                                </div>
                                 <Button
-                                    className="flex-1"
+                                    className="flex-1 min-w-[160px]"
                                     size="lg"
                                     onClick={() => addToCart(product._id, quantity)}
                                     disabled={product.stock <= 0}
@@ -179,7 +209,7 @@ export default function ProductDetailPage() {
                                     variant="outline"
                                     size="lg"
                                     onClick={() => isWishlisted ? removeFromWishlist(product._id) : addToWishlist(product)}
-                                    className={isWishlisted ? "text-red-500 border-red-200 bg-red-50 hover:bg-red-100" : ""}
+                                    className={isWishlisted ? "text-destructive border-destructive/30 bg-destructive/10 hover:bg-destructive/20" : ""}
                                 >
                                     <Heart className={`h-5 w-5 ${isWishlisted ? "fill-current" : ""}`} />
                                 </Button>
@@ -202,23 +232,14 @@ export default function ProductDetailPage() {
                         {/* Product Header */}
                         <div>
                             {product.brand && (
-                                <Link href="#" className="text-sm text-primary hover:underline mb-2 block">
+                                <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-2">
                                     {product.brand}
-                                </Link>
+                                </p>
                             )}
                             <h1 className="text-2xl sm:text-3xl font-bold mb-2">
                                 {product.name}
                             </h1>
                             <div className="flex flex-wrap items-center gap-3">
-                                <div className="flex items-center gap-1">
-                                    {Array.from({ length: 5 }).map((_, i) => (
-                                        <Star key={i} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                    ))}
-                                    <span className="text-sm text-muted-foreground ml-2">
-                                        4.5 (2,347 ratings)
-                                    </span>
-                                </div>
-
                                 <Badge
                                     variant={product.stock > 0 ? "default" : "destructive"}
                                     className="text-xs"

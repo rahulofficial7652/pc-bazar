@@ -1,27 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { ShoppingCart, ExternalLink, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ExternalLink } from "lucide-react";
 import { apiClient } from "@/lib/frontend/api-client";
 import { Category, Product } from "@/types";
 import { toSentenceCase } from "@/lib/utils/sentenceCase";
-
-import { useCart } from "@/hooks/useCart";
+import { ProductCard } from "@/components/products/ProductCard";
 
 /* ---------------------------
    PRODUCT ROW UI (Category-wise)
 ---------------------------- */
 
 function ProductRow({ category, products }: { category: Category; products: Product[] }) {
-  const { addToCart } = useCart();
-
   return (
     <section className="mb-16 last:mb-0">
-      {/* Category Header ... (unchanged) */}
+      {/* Category Header */}
       <div className="flex items-end justify-between mb-6 border-b pb-2">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -52,89 +46,11 @@ function ProductRow({ category, products }: { category: Category; products: Prod
           </div>
         ) : (
           products.slice(0, 4).map((product) => (
-            <Link
+            <ProductCard
               key={product._id}
-              href={`/collection/${product.slug || product._id}`}
-              className="min-w-[260px] sm:min-w-0 group border rounded-2xl overflow-hidden bg-card hover:shadow-2xl hover:border-primary/20 transition-all duration-300 ease-in-out flex flex-col"
-            >
-              {/* Optimized Image View ... (unchanged) */}
-              <div className="relative aspect-square w-full bg-slate-50 overflow-hidden">
-                {product.images?.[0] ? (
-                  <Image
-                    src={product.images[0]}
-                    alt={product.name}
-                    fill
-                    className="object-contain p-4 group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    No Image
-                  </div>
-                )}
-
-                {/* Stock Badge */}
-                {product.stock > 0 ? (
-                  <Badge className="absolute top-3 left-3 bg-green-600">
-                    In Stock
-                  </Badge>
-                ) : (
-                  <Badge className="absolute top-3 left-3 bg-destructive">
-                    Out of Stock
-                  </Badge>
-                )}
-
-                {/* Discount Badge */}
-                {product.discountPrice && product.discountPrice < product.price && (
-                  <Badge className="absolute top-3 right-3 bg-red-600">
-                    {Math.round(((product.price - product.discountPrice) / product.price) * 100)}% OFF
-                  </Badge>
-                )}
-              </div>
-
-              {/* Content with Proper Spacing */}
-              <div className="p-4 flex flex-col flex-grow space-y-3">
-                <div className="flex-grow">
-                  {product.brand && (
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground font-bold mb-1">
-                      {product.brand}
-                    </p>
-                  )}
-                  <h3 className="text-base font-semibold line-clamp-2 group-hover:text-primary transition-colors">
-                    {product.name}
-                  </h3>
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex flex-col">
-                    <span className="text-lg font-bold text-foreground">
-                      ₹{product.discountPrice || product.price}
-                    </span>
-                    {product.discountPrice && product.discountPrice < product.price && (
-                      <span className="text-xs text-muted-foreground line-through">
-                        ₹{product.price}
-                      </span>
-                    )}
-                  </div>
-
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="rounded-full hover:bg-primary hover:text-white"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      addToCart(product._id);
-                    }}
-                    disabled={product.stock <= 0}
-                  >
-                    <ShoppingCart size={18} />
-                  </Button>
-                </div>
-
-                <Button className="w-full font-bold shadow-sm" variant="default">
-                  View Components
-                </Button>
-              </div>
-            </Link>
+              product={product}
+              className="min-w-[260px] sm:min-w-0"
+            />
           ))
         )}
       </div>
@@ -222,9 +138,9 @@ export default function ProductsPageUI() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-background">
+    <div className="min-h-screen bg-muted/30">
       {/* Hero / Header Section */}
-      <div className="bg-white dark:bg-card border-b py-12 mb-10">
+      <div className="bg-card border-b py-12 mb-10">
         <div className="container mx-auto px-4 sm:px-6">
           <h1 className="text-3xl sm:text-5xl font-black mb-4 tracking-tight">
             PC <span className="text-primary">Bazar</span> Configurator

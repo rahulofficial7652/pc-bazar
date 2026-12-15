@@ -426,7 +426,7 @@ export default function AdminProductsPage() {
 
       {/* Products Table */}
       <Card>
-        <div className="rounded-lg border mx-3">
+        <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -554,7 +554,7 @@ export default function AdminProductsPage() {
               )}
             </TableBody>
           </Table>
-        </div>
+        </CardContent>
       </Card>
 
       {/* Delete Confirmation Dialog */}

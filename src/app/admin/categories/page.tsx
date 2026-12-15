@@ -240,7 +240,7 @@ export default function AdminCategoriesPage() {
 
       {/* Categories Table */}
       <Card>
-        <div className="rounded-lg border">
+        <CardContent className="p-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -302,7 +302,7 @@ export default function AdminCategoriesPage() {
               )}
             </TableBody>
           </Table>
-        </div>
+        </CardContent>
       </Card>
 
       {/* Create Dialog */}

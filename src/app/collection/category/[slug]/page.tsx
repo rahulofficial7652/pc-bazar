@@ -9,13 +9,11 @@ import {
     CardContent,
     CardFooter,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, ShoppingCart, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
-import Image from "next/image";
+import { Loader2, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
+import { ProductCard } from "@/components/products/ProductCard";
 
 /* ---------------------------
    Skeleton Card Component
@@ -62,8 +60,7 @@ export default function CategoryProductsPage() {
             setLoading(true);
             try {
                 // First, fetch the category by slug
-                const categoriesResponse = await apiClient<any>("/api/v1/categories");
-                const categoriesData = categoriesResponse?.data || categoriesResponse;
+                const categoriesData = await apiClient<Category[]>("/api/v1/categories");
                 const foundCategory = categoriesData?.find((cat: Category) => cat.slug === slug);
 
                 if (!foundCategory) {
@@ -80,7 +77,10 @@ export default function CategoryProductsPage() {
                     limit: itemsPerPage.toString(),
                 });
 
-                const data = await apiClient<any>(`/api/v1/products?${params.toString()}`);
+                const data = await apiClient<{
+                    products: Product[];
+                    pagination?: { totalPages: number; totalProducts: number };
+                }>(`/api/v1/products?${params.toString()}`);
 
                 if (data) {
                     setProducts(data.products || []);
@@ -118,7 +118,7 @@ export default function CategoryProductsPage() {
     }
 
     return (
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-24 sm:pt-28">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Breadcrumb */}
             <div className="mb-6">
                 <Link
@@ -151,82 +151,7 @@ export default function CategoryProductsPage() {
                 {/* Products */}
                 {!loading &&
                     products.map((product) => (
-                        <Link
-                            key={product._id}
-                            href={`/collection/${product.slug}`}
-                        >
-                            <Card className="group overflow-hidden flex flex-col h-full hover:shadow-xl transition-all duration-300 cursor-pointer">
-                                {/* Image */}
-                                <div className="relative w-full aspect-[4/5] sm:aspect-[1/1] md:aspect-[1/1] lg:aspect-[3/4] xl:aspect-[4/5] overflow-hidden">
-                                    {product.images?.[0] ? (
-                                        <Image
-                                            src={product.images[0]}
-                                            alt={product.name}
-                                            fill
-                                            className="object-cover transition-transform duration-500 group-hover:scale-110"
-                                            sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full bg-muted flex items-center justify-center text-sm text-muted-foreground">
-                                            No Image
-                                        </div>
-                                    )}
-
-                                    {/* Discount Badge */}
-                                    {product.discountPrice && product.discountPrice < product.price && (
-                                        <div className="absolute top-2 right-2 bg-destructive text-white px-2 py-1 rounded-md text-xs font-bold">
-                                            {Math.round(((product.price - product.discountPrice) / product.price) * 100)}% OFF
-                                        </div>
-                                    )}
-
-                                    {/* Stock Badge */}
-                                    {product.stock === 0 && (
-                                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                            <span className="text-white font-bold text-lg">Out of Stock</span>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Header */}
-                                <CardHeader className="p-4 pb-2">
-                                    <CardTitle className="text-sm sm:text-base font-semibold line-clamp-2">
-                                        {product.name}
-                                    </CardTitle>
-                                    {product.brand && (
-                                        <p className="text-xs text-muted-foreground">{product.brand}</p>
-                                    )}
-                                </CardHeader>
-
-                                {/* Content */}
-                                <CardContent className="p-4 pt-0 flex-grow space-y-1">
-                                    <div className="flex items-baseline gap-2">
-                                        <p className="text-xl font-bold text-primary">
-                                            ₹{product.discountPrice || product.price}
-                                        </p>
-                                        {product.discountPrice && product.discountPrice < product.price && (
-                                            <p className="text-sm text-muted-foreground line-through">
-                                                ₹{product.price}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <p className="text-xs text-muted-foreground line-clamp-2">
-                                        {product.description}
-                                    </p>
-                                </CardContent>
-
-                                {/* Footer */}
-                                <CardFooter className="p-4 mt-auto">
-                                    <Button
-                                        className="w-full h-9 text-sm gap-2 group-hover:scale-[1.02] transition-transform"
-                                        disabled={product.stock === 0}
-                                    >
-                                        <ShoppingCart size={16} />
-                                        {product.stock === 0 ? "Out of Stock" : "View Details"}
-                                    </Button>
-                                </CardFooter>
-                            </Card>
-                        </Link>
+                        <ProductCard key={product._id} product={product} />
                     ))}
             </div>
 
