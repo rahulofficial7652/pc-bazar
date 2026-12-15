@@ -10,12 +10,14 @@ export interface CreateOrderInputItem {
 }
 
 export interface CreateOrderShippingAddress {
-    fullname: string;
-    address: string;
-    city: string;
-    postalCode: string;
-    country: string;
+    fullName: string;
     phone: string;
+    addressLine1: string;
+    addressLine2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+    country?: string;
 }
 
 export interface CreateOrderParams {
@@ -41,21 +43,21 @@ export async function createOrderForUser({
 
     if (
         !shippingAddress ||
-        typeof shippingAddress.fullname !== "string" ||
-        !shippingAddress.fullname.trim() ||
-        typeof shippingAddress.address !== "string" ||
-        !shippingAddress.address.trim() ||
+        typeof shippingAddress.fullName !== "string" ||
+        !shippingAddress.fullName.trim() ||
+        typeof shippingAddress.phone !== "string" ||
+        !shippingAddress.phone.trim() ||
+        typeof shippingAddress.addressLine1 !== "string" ||
+        !shippingAddress.addressLine1.trim() ||
         typeof shippingAddress.city !== "string" ||
         !shippingAddress.city.trim() ||
-        typeof shippingAddress.postalCode !== "string" ||
-        !shippingAddress.postalCode.trim() ||
-        typeof shippingAddress.country !== "string" ||
-        !shippingAddress.country.trim() ||
-        typeof shippingAddress.phone !== "string" ||
-        !shippingAddress.phone.trim()
+        typeof shippingAddress.state !== "string" ||
+        !shippingAddress.state.trim() ||
+        typeof shippingAddress.pincode !== "string" ||
+        !shippingAddress.pincode.trim()
     ) {
         throw new ValidationError("Complete shipping address is required", {
-            required: ["fullname", "address", "city", "postalCode", "country", "phone"],
+            required: ["fullName", "phone", "addressLine1", "city", "state", "pincode"],
         });
     }
 
@@ -71,7 +73,9 @@ export async function createOrderForUser({
             !Number.isInteger(quantity) ||
             quantity < 1
         ) {
-            throw new ValidationError("Each order item must have a valid product ID and positive integer quantity");
+            throw new ValidationError(
+                "Each order item must have a valid product ID and positive integer quantity"
+            );
         }
 
         quantityByProductId.set(
@@ -86,9 +90,7 @@ export async function createOrderForUser({
         isActive: true,
     }).select("name price discountPrice images stock");
 
-    const productMap = new Map(
-        dbProducts.map((p) => [p._id.toString(), p])
-    );
+    const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
 
     let subtotal = 0;
     const orderItems: Array<{
@@ -158,12 +160,21 @@ export async function createOrderForUser({
             items: orderItems,
             totalAmount,
             shippingAddress: {
-                fullname: shippingAddress.fullname.trim(),
-                address: shippingAddress.address.trim(),
-                city: shippingAddress.city.trim(),
-                postalCode: shippingAddress.postalCode.trim(),
-                country: shippingAddress.country.trim(),
+                fullName: shippingAddress.fullName.trim(),
                 phone: shippingAddress.phone.trim(),
+                addressLine1: shippingAddress.addressLine1.trim(),
+                addressLine2:
+                    typeof shippingAddress.addressLine2 === "string"
+                        ? shippingAddress.addressLine2.trim()
+                        : "",
+                city: shippingAddress.city.trim(),
+                state: shippingAddress.state.trim(),
+                pincode: shippingAddress.pincode.trim(),
+                country:
+                    typeof shippingAddress.country === "string" &&
+                    shippingAddress.country.trim()
+                        ? shippingAddress.country.trim()
+                        : "India",
             },
             paymentMethod: normalizedPaymentMethod,
             status: "PENDING",

@@ -29,7 +29,7 @@ const ALLOWED_PAYMENT_STATUSES = new Set([
 ]);
 
 export async function GET(
-    req: Request,
+    _req: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
@@ -39,16 +39,13 @@ export async function GET(
             throw new ValidationError("Invalid order ID");
         }
 
-        // Auth check
         const session = await getServerSession(authOptions);
         if (!session?.user?.email) {
             throw new UnauthorizedError("Please login to view order");
         }
 
-        // DB connection
         await connectDB();
 
-        // Fetch order
         try {
             const order = await Order.findById(id).populate("user", "name email role");
 
@@ -56,24 +53,25 @@ export async function GET(
                 throw new ResourceNotFoundError("Order");
             }
 
-            // Access Check: Admin or Order Owner
-            const userEmail = session.user.email;
-            const userRole = (session.user as { role?: string }).role;
             const orderOwnerEmail = (order.user as { email?: string } | null)?.email;
 
-            if (userRole !== "ADMIN" && orderOwnerEmail !== userEmail) {
+            if (session.user.role !== "ADMIN" && orderOwnerEmail !== session.user.email) {
                 throw new ForbiddenError("You can only view your own orders");
             }
 
             return ApiResponse.success(order);
         } catch (dbError) {
-            if (dbError instanceof UnauthorizedError || dbError instanceof ForbiddenError || dbError instanceof ResourceNotFoundError) {
+            if (
+                dbError instanceof UnauthorizedError ||
+                dbError instanceof ForbiddenError ||
+                dbError instanceof ResourceNotFoundError
+            ) {
                 throw dbError;
             }
             throw new DatabaseError("Failed to fetch order", { originalError: dbError });
         }
     } catch (error) {
-        return handleRouteError(error, `GET /api/orders/${(await params).id}`);
+        return handleRouteError(error, `GET /api/v1/orders/${(await params).id}`);
     }
 }
 
@@ -88,17 +86,17 @@ export async function PATCH(
             throw new ValidationError("Invalid order ID");
         }
 
-        // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
+        if (!session?.user) {
+            throw new UnauthorizedError("Authentication required");
+        }
+        if (session.user.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required to update orders");
         }
 
-        // Parse input
         const body = await req.json();
         const { status, paymentStatus } = body;
 
-        // At least one field must be provided
         if (!status && !paymentStatus) {
             throw new ValidationError("No update fields provided");
         }
@@ -115,10 +113,8 @@ export async function PATCH(
             );
         }
 
-        // DB connection
         await connectDB();
 
-        // Build update data
         const updateData: {
             status?: string;
             paymentStatus?: string;
@@ -137,7 +133,6 @@ export async function PATCH(
             }
         }
 
-        // Update order
         try {
             const updatedOrder = await Order.findByIdAndUpdate(id, updateData, {
                 new: true,
@@ -156,6 +151,6 @@ export async function PATCH(
             throw new DatabaseError("Failed to update order", { originalError: dbError });
         }
     } catch (error) {
-        return handleRouteError(error, `PATCH /api/orders/${(await params).id}`);
+        return handleRouteError(error, `PATCH /api/v1/orders/${(await params).id}`);
     }
 }

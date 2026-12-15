@@ -1,4 +1,4 @@
-import mongoose, { Schema, models, model } from "mongoose";
+import { Schema, models, model } from "mongoose";
 
 const orderSchema = new Schema({
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -16,12 +16,14 @@ const orderSchema = new Schema({
         default: "PENDING"
     },
     shippingAddress: {
-        fullname: { type: String, required: true },
-        address: { type: String, required: true },
-        city: { type: String, required: true },
-        postalCode: { type: String, required: true },
-        country: { type: String, required: true },
+        fullName: { type: String, required: true },
         phone: { type: String, required: true },
+        addressLine1: { type: String, required: true },
+        addressLine2: { type: String },
+        city: { type: String, required: true },
+        state: { type: String, required: true },
+        pincode: { type: String, required: true },
+        country: { type: String, default: "India" },
     },
     paymentMethod: { type: String, default: "COD" }, // Simplified
     paymentStatus: {

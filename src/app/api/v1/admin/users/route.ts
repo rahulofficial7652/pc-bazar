@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import User from "@/models/user";
 import {
     handleRouteError,
+    UnauthorizedError,
     ForbiddenError,
     ResourceNotFoundError,
     ValidationError,
@@ -13,13 +14,14 @@ import { ApiResponse } from "@/lib/utils/apiResponse";
 
 export async function GET(req: Request) {
     try {
-        // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
+        if (!session?.user) {
+            throw new UnauthorizedError("Authentication required");
+        }
+        if (session.user.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required");
         }
 
-        // Parse pagination params
         const { searchParams } = new URL(req.url);
         const rawPage = Number.parseInt(searchParams.get("page") || "1", 10);
         const rawLimit = Number.parseInt(searchParams.get("limit") || "20", 10);
@@ -27,10 +29,8 @@ export async function GET(req: Request) {
         const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
         const skip = (page - 1) * limit;
 
-        // DB connection
         await connectDB();
 
-        // Fetch paginated users and aggregate order stats inside $lookup pipeline
         try {
             const [users, totalUsers] = await Promise.all([
                 User.aggregate([
@@ -78,7 +78,6 @@ export async function GET(req: Request) {
                 User.countDocuments(),
             ]);
 
-            // Format for frontend compatibility
             const formattedUsers = users.map((u) => ({
                 ...u,
                 id: u._id.toString(),
@@ -98,19 +97,20 @@ export async function GET(req: Request) {
             throw new DatabaseError("Failed to fetch users", { originalError: dbError });
         }
     } catch (error) {
-        return handleRouteError(error, "GET /api/admin/users");
+        return handleRouteError(error, "GET /api/v1/admin/users");
     }
 }
 
 export async function PATCH(req: Request) {
     try {
-        // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
+        if (!session?.user) {
+            throw new UnauthorizedError("Authentication required");
+        }
+        if (session.user.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required");
         }
 
-        // Parse and validate input
         const body = await req.json();
         const { id, isActive, role } = body;
 
@@ -130,15 +130,12 @@ export async function PATCH(req: Request) {
             throw new ValidationError("isActive must be a boolean");
         }
 
-        // DB connection
         await connectDB();
 
-        // Build update data
         const updateData: { isActive?: boolean; role?: "USER" | "ADMIN" } = {};
         if (typeof isActive === "boolean") updateData.isActive = isActive;
         if (role !== undefined) updateData.role = role;
 
-        // Update user
         try {
             const updatedUser = await User.findByIdAndUpdate(id, updateData, {
                 new: true,
@@ -157,6 +154,6 @@ export async function PATCH(req: Request) {
             throw new DatabaseError("Failed to update user", { originalError: dbError });
         }
     } catch (error) {
-        return handleRouteError(error, "PATCH /api/admin/users");
+        return handleRouteError(error, "PATCH /api/v1/admin/users");
     }
 }

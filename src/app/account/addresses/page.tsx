@@ -38,13 +38,14 @@ import { toast } from "sonner";
 type Address = {
     id: string;
     type: "home" | "work" | "other";
-    name: string;
+    fullName: string;
     phone: string;
     addressLine1: string;
     addressLine2?: string;
     city: string;
     state: string;
     pincode: string;
+    country: string;
     isDefault: boolean;
 };
 
@@ -56,31 +57,33 @@ export default function AddressesPage() {
     const [saveLoading, setSaveLoading] = useState(false);
     const [formData, setFormData] = useState<Partial<Address>>({
         type: "home",
-        name: "",
+        fullName: "",
         phone: "",
         addressLine1: "",
         addressLine2: "",
         city: "",
         state: "",
         pincode: "",
+        country: "India",
         isDefault: false,
     });
 
     const fetchAddresses = useCallback(async () => {
         setLoading(true);
         try {
-            const data = await apiClient<{ addresses: any[] }>("/api/user/addresses");
+            const data = await apiClient<{ addresses: any[] }>("/api/v1/user/addresses");
             if (data && data.addresses) {
                 const mapped = data.addresses.map((a: any) => ({
                     id: a._id,
                     type: a.type,
-                    name: a.name,
+                    fullName: a.fullName || a.name || "",
                     phone: a.phone,
                     addressLine1: a.addressLine1,
                     addressLine2: a.addressLine2,
                     city: a.city,
                     state: a.state,
                     pincode: a.pincode,
+                    country: a.country || "India",
                     isDefault: a.isDefault
                 }));
                 setAddresses(mapped);
@@ -104,13 +107,14 @@ export default function AddressesPage() {
             setEditingAddress(null);
             setFormData({
                 type: "home",
-                name: "",
+                fullName: "",
                 phone: "",
                 addressLine1: "",
                 addressLine2: "",
                 city: "",
                 state: "",
                 pincode: "",
+                country: "India",
                 isDefault: false,
             });
         }
@@ -122,30 +126,27 @@ export default function AddressesPage() {
         try {
             if (editingAddress) {
                 // Update
-                const res = await apiClient<{ addresses: any[] }>("/api/user/addresses", {
+                const res = await apiClient<{ addresses: any[] }>("/api/v1/user/addresses", {
                     method: "PUT",
                     body: JSON.stringify({ ...formData, id: editingAddress.id })
                 });
 
                 if (res) {
-                    toast.success("Address updated successfully");
-                    fetchAddresses(); // Re-fetch to sync state fully including defaults logic
+                    fetchAddresses();
+                    setIsDialogOpen(false);
                 }
             } else {
                 // Create
-                const res = await apiClient<{ address: any }>("/api/user/addresses", {
+                const res = await apiClient<{ address: any }>("/api/v1/user/addresses", {
                     method: "POST",
                     body: JSON.stringify(formData)
                 });
 
                 if (res) {
-                    toast.success("Address added successfully");
                     fetchAddresses();
+                    setIsDialogOpen(false);
                 }
             }
-            setIsDialogOpen(false);
-        } catch (error) {
-            toast.error("Failed to save address");
         } finally {
             setSaveLoading(false);
         }
@@ -154,27 +155,19 @@ export default function AddressesPage() {
     const handleDelete = async (id: string) => {
         if (!confirm("Are you sure you want to delete this address?")) return;
 
-        try {
-            const res = await apiClient(`/api/user/addresses?id=${id}`, { method: "DELETE" });
-            if (res) {
-                setAddresses(addresses.filter(addr => addr.id !== id));
-            }
-        } catch (error) {
-            toast.error("Failed to delete address");
+        const res = await apiClient(`/api/v1/user/addresses?id=${id}`, { method: "DELETE" });
+        if (res) {
+            setAddresses(addresses.filter(addr => addr.id !== id));
         }
     };
 
     const handleSetDefault = async (id: string) => {
-        try {
-            // We use PUT to update isDefault
-            await apiClient("/api/user/addresses", {
-                method: "PUT",
-                body: JSON.stringify({ id, isDefault: true })
-            });
-            fetchAddresses(); // Refresh list to update all default flags
-            toast.success("Default address updated");
-        } catch (error) {
-            toast.error("Failed to update default address");
+        const res = await apiClient("/api/v1/user/addresses", {
+            method: "PUT",
+            body: JSON.stringify({ id, isDefault: true })
+        });
+        if (res) {
+            fetchAddresses();
         }
     };
 
@@ -251,7 +244,7 @@ export default function AddressesPage() {
                                             <CardTitle className="text-lg capitalize">
                                                 {address.type}
                                             </CardTitle>
-                                            <CardDescription>{address.name}</CardDescription>
+                                            <CardDescription>{address.fullName}</CardDescription>
                                         </div>
                                     </div>
                                 </CardHeader>
@@ -338,12 +331,12 @@ export default function AddressesPage() {
                             </div>
 
                             <div className="space-y-2 col-span-2 sm:col-span-1">
-                                <Label htmlFor="name">Full Name</Label>
+                                <Label htmlFor="fullName">Full Name</Label>
                                 <Input
-                                    id="name"
-                                    value={formData.name}
+                                    id="fullName"
+                                    value={formData.fullName}
                                     onChange={(e) =>
-                                        setFormData({ ...formData, name: e.target.value })
+                                        setFormData({ ...formData, fullName: e.target.value })
                                     }
                                     placeholder="Enter your name"
                                 />

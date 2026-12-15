@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { toast } from "sonner";
 import { Loader2, User, Mail, Phone, Calendar } from "lucide-react";
 
 export default function ProfilePage() {
@@ -87,8 +86,6 @@ export default function ProfilePage() {
                 });
                 await update({ name: res.name });
             }
-        } catch {
-            toast.error("Failed to update profile");
         } finally {
             setLoading(false);
         }

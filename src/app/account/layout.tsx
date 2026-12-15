@@ -14,7 +14,7 @@ export default async function AccountLayout({
         redirect("/login?callbackUrl=/account");
     }
 
-    if ((session.user as { role?: string }).role === "ADMIN") {
+    if (session.user.role === "ADMIN") {
         redirect("/admin");
     }
 

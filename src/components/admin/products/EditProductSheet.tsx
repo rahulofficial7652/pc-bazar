@@ -143,7 +143,6 @@ export function EditProductSheet({ product, open, onOpenChange, onSuccess }: Edi
 
         if (res) {
             onSuccess();
-            toast.success("Product updated successfully!");
         }
     };
 

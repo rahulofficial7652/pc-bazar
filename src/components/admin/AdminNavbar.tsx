@@ -11,7 +11,7 @@ import { LucideIcon, HomeIcon, PackageIcon } from "lucide-react";
 import { ModeToggle } from "../theme/ModeToggle";
 import { SidebarTrigger } from "../ui/sidebar";
 import Link from "next/link";
-import LogoutButton from "../logout";
+import LogoutButton from "@/components/common/LogoutButton";
 import { toast } from "sonner";
 import { signOut } from "next-auth/react";
 

@@ -91,21 +91,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             return;
         }
 
-        const toastId = toast.loading("Adding to cart...");
-        try {
-            const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
-                method: "POST",
-                body: JSON.stringify({ productId, quantity }),
-            });
+        const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
+            method: "POST",
+            body: JSON.stringify({ productId, quantity }),
+        });
 
-            if (res) {
-                setCart(res);
-                toast.success("Added to cart", { id: toastId });
-            } else {
-                toast.dismiss(toastId);
-            }
-        } catch {
-            toast.error("Failed to add to cart", { id: toastId });
+        if (res) {
+            setCart(res);
         }
     }, [userEmail, router]);
 
@@ -115,20 +107,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const oldCart = [...cart];
         setCart(cart.filter((item) => item.product._id !== productId));
 
-        try {
-            const res = await apiClient<CartItem[]>(`/api/v1/user/cart?productId=${productId}`, {
-                method: "DELETE",
-            });
+        const res = await apiClient<CartItem[]>(`/api/v1/user/cart?productId=${productId}`, {
+            method: "DELETE",
+        });
 
-            if (res) {
-                setCart(res);
-                toast.success("Removed from cart");
-            } else {
-                setCart(oldCart);
-            }
-        } catch {
+        if (res) {
+            setCart(res);
+        } else {
             setCart(oldCart);
-            toast.error("Failed to remove item");
         }
     }, [userEmail, cart]);
 
@@ -147,18 +133,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             )
         );
 
-        try {
-            const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
-                method: "PUT",
-                body: JSON.stringify({ productId, quantity }),
-            });
+        const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
+            method: "PUT",
+            body: JSON.stringify({ productId, quantity }),
+            silent: true,
+        });
 
-            if (res) {
-                setCart(res);
-            } else {
-                setCart(oldCart);
-            }
-        } catch {
+        if (res) {
+            setCart(res);
+        } else {
             setCart(oldCart);
             toast.error("Failed to update quantity");
         }

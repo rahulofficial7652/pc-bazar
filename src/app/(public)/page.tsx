@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Cpu, Monitor, ShieldCheck, Truck } from "lucide-react"
 import { connectDB } from "@/lib/db";
 import { Product as ProductModel } from "@/models/product";
+import { logger } from "@/lib/utils/logger";
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ async function getFeaturedProducts(): Promise<import("@/types").Product[]> {
 
     return JSON.parse(JSON.stringify(products));
   } catch (error) {
-    console.error("Failed to fetch featured products:", error);
+    logger.error("Failed to fetch featured products", error);
     return [];
   }
 }

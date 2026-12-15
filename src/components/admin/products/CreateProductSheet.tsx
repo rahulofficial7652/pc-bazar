@@ -197,7 +197,6 @@ export function CreateProductSheet({ onSuccess }: CreateProductSheetProps) {
       setOpen(false);
       resetForm();
       onSuccess();
-      toast.success("Product created successfully!");
     }
   };
 

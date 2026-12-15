@@ -1,9 +1,10 @@
 import mongoose, { Mongoose } from "mongoose";
+import { logger } from "@/lib/utils/logger";
 
 const MONGODB_URI = process.env.MONGODB_URI as string;
 
 if (!MONGODB_URI) {
-  throw new Error("❌ MONGODB_URI is missing in .env file");
+  throw new Error("MONGODB_URI is missing in .env file");
 }
 
 interface MongooseCache {
@@ -25,57 +26,52 @@ if (!cached) {
  * Enhanced connectDB with detailed logging and error tracking
  */
 export async function connectDB() {
-  // 1. Agar connection pehle se hai, toh wahi return karo
   if (cached.conn) {
     return cached.conn;
   }
 
-  // 2. Naya connection shuru karne ki logic
   if (!cached.promise) {
     const opts = {
       bufferCommands: false,
     };
 
-    console.log("⏳ Connecting to MongoDB...");
+    logger.info("Connecting to MongoDB...");
     const startTime = Date.now();
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
-      const duration = Date.now() - startTime;
+    cached.promise = mongoose
+      .connect(MONGODB_URI, opts)
+      .then((mongooseInstance) => {
+        const duration = Date.now() - startTime;
 
-      // 🐢 Slow DB connect signal
-      const connectionDuration = Date.now() - startTime;
-      if (connectionDuration > 2000) {
-        console.warn("🐢 SLOW_DB_CONNECTION", {
-          connectionDuration,
-          threshold: "2000ms",
+        if (duration > 2000) {
+          logger.warn("SLOW_DB_CONNECTION", {
+            durationMs: duration,
+            thresholdMs: 2000,
+          });
+        }
+
+        logger.info("MongoDB Connected Successfully", { durationMs: duration });
+
+        mongoose.connection.on("error", (err) => {
+          logger.error("MongoDB Runtime Error", err);
         });
-      }
 
-      console.log(`✅ MongoDB Connected Successfully (${duration}ms)`);
+        mongoose.connection.on("disconnected", () => {
+          logger.warn("MongoDB Disconnected! Attempting to reconnect...");
+        });
 
-      // Connection events for deeper monitoring
-      mongoose.connection.on("error", (err) => {
-        console.error("❌ MongoDB Runtime Error:", err);
-      });
-
-      mongoose.connection.on("disconnected", () => {
-        console.warn("⚠️ MongoDB Disconnected! Attempting to reconnect...");
-      });
-
-      return mongooseInstance;
-    })
+        return mongooseInstance;
+      })
       .catch((error) => {
         const duration = Date.now() - startTime;
-        console.error(`❌ MongoDB Connection Failed after ${duration}ms`);
+        logger.error(`MongoDB Connection Failed after ${duration}ms`, error);
 
-        // Promise ko null karein taaki next request phir se koshish kar sake
         cached.promise = null;
 
-        // Error object ko enrich karein taaki Centralized Handler ko details milein
         error.customMessage = "Database Connection Error";
         error.timestamp = new Date().toISOString();
 
-        throw error; // Central handler ise pakad lega
+        throw error;
       });
   }
 
@@ -89,12 +85,8 @@ export async function connectDB() {
   return cached.conn;
 }
 
-// Performance Monitoring: Slow queries ko terminal mein dikhane ke liye
 if (process.env.NODE_ENV !== "production") {
-  mongoose.set("debug", (collectionName, method, query, doc) => {
-    console.log(
-      `🔍 Mongoose: ${collectionName}.${method}`,
-      JSON.stringify(query),
-    );
+  mongoose.set("debug", (collectionName, method, query) => {
+    logger.info(`Mongoose: ${collectionName}.${method}`, { query });
   });
 }

@@ -73,7 +73,7 @@ export default function OrdersPage() {
         const fetchOrders = async () => {
             setLoading(true);
             try {
-                const data = await apiClient<{ orders: any[] }>("/api/orders");
+                const data = await apiClient<{ orders: any[] }>("/api/v1/orders");
                 if (data && data.orders) {
                     const mappedOrders = data.orders.map((o: any) => ({
                         id: o._id,
@@ -340,10 +340,25 @@ export default function OrdersPage() {
                             {selectedOrder.shippingAddress && (
                                 <div className="rounded-lg border p-3 text-sm space-y-1">
                                     <p className="font-semibold">Shipping Address</p>
-                                    <p>{selectedOrder.shippingAddress.fullname}</p>
+                                    <p>
+                                        {selectedOrder.shippingAddress.fullName ||
+                                            selectedOrder.shippingAddress.fullname}
+                                    </p>
                                     <p className="text-muted-foreground">
-                                        {selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city} -{" "}
-                                        {selectedOrder.shippingAddress.postalCode}
+                                        {selectedOrder.shippingAddress.addressLine1 ||
+                                            selectedOrder.shippingAddress.address}
+                                        {selectedOrder.shippingAddress.addressLine2
+                                            ? `, ${selectedOrder.shippingAddress.addressLine2}`
+                                            : ""}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        {selectedOrder.shippingAddress.city}
+                                        {selectedOrder.shippingAddress.state
+                                            ? `, ${selectedOrder.shippingAddress.state}`
+                                            : ""}{" "}
+                                        -{" "}
+                                        {selectedOrder.shippingAddress.pincode ||
+                                            selectedOrder.shippingAddress.postalCode}
                                     </p>
                                     <p className="text-muted-foreground">
                                         Phone: {selectedOrder.shippingAddress.phone}

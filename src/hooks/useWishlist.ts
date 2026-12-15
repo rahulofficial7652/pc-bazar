@@ -78,21 +78,15 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
             setWishlist([...wishlist, product]);
         }
 
-        try {
-            const res = await apiClient<Product[]>("/api/v1/user/wishlist", {
-                method: "POST",
-                body: JSON.stringify({ productId: product._id }),
-            });
+        const res = await apiClient<Product[]>("/api/v1/user/wishlist", {
+            method: "POST",
+            body: JSON.stringify({ productId: product._id }),
+        });
 
-            if (res) {
-                setWishlist(res);
-                toast.success("Added to wishlist");
-            } else {
-                setWishlist(oldWishlist);
-            }
-        } catch {
+        if (res) {
+            setWishlist(res);
+        } else {
             setWishlist(oldWishlist);
-            toast.error("Failed to add to wishlist");
         }
     }, [userEmail, wishlist]);
 
@@ -102,20 +96,14 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         const oldWishlist = [...wishlist];
         setWishlist(wishlist.filter((item) => item._id !== productId));
 
-        try {
-            const res = await apiClient<Product[]>(`/api/v1/user/wishlist?productId=${productId}`, {
-                method: "DELETE",
-            });
+        const res = await apiClient<Product[]>(`/api/v1/user/wishlist?productId=${productId}`, {
+            method: "DELETE",
+        });
 
-            if (res) {
-                setWishlist(res);
-                toast.success("Removed from wishlist");
-            } else {
-                setWishlist(oldWishlist);
-            }
-        } catch {
+        if (res) {
+            setWishlist(res);
+        } else {
             setWishlist(oldWishlist);
-            toast.error("Failed to remove from wishlist");
         }
     }, [userEmail, wishlist]);
 

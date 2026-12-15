@@ -158,7 +158,7 @@ export function Navbar() {
                         My Account
                       </MenubarItem>
                     </Link>
-                    {(session.user as { role?: string })?.role === "ADMIN" && (
+                    {session.user?.role === "ADMIN" && (
                       <>
                         <MenubarSeparator />
                         <Link href="/admin/products">
@@ -312,7 +312,7 @@ export function Navbar() {
                       >
                         <LayoutDashboardIcon size={20} /> Account
                       </Link>
-                      {(session.user as { role?: string })?.role === "ADMIN" && (
+                      {session.user?.role === "ADMIN" && (
                         <Link
                           href="/admin/products"
                           onClick={() => setMobileMenuOpen(false)}

@@ -8,14 +8,17 @@ import { Category, Product } from "@/types";
 import { toSentenceCase } from "@/lib/utils/sentenceCase";
 import { ProductCard } from "@/components/products/ProductCard";
 
-/* ---------------------------
-   PRODUCT ROW UI (Category-wise)
----------------------------- */
+interface CollectionItem extends Category {
+  products?: Product[];
+}
 
 function ProductRow({ category, products }: { category: Category; products: Product[] }) {
+  if (products.length === 0) {
+    return null;
+  }
+
   return (
     <section className="mb-16 last:mb-0">
-      {/* Category Header */}
       <div className="flex items-end justify-between mb-6 border-b pb-2">
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -38,29 +41,18 @@ function ProductRow({ category, products }: { category: Category; products: Prod
         </Link>
       </div>
 
-      {/* Responsive Grid System */}
       <div className="flex gap-4 overflow-x-auto pb-6 -mx-2 px-2 scrollbar-hide sm:grid sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-        {products.length === 0 ? (
-          <div className="col-span-full text-center py-8 text-muted-foreground">
-            No products available in this category yet.
-          </div>
-        ) : (
-          products.slice(0, 4).map((product) => (
-            <ProductCard
-              key={product._id}
-              product={product}
-              className="min-w-[260px] sm:min-w-0"
-            />
-          ))
-        )}
+        {products.slice(0, 4).map((product) => (
+          <ProductCard
+            key={product._id}
+            product={product}
+            className="min-w-[260px] sm:min-w-0"
+          />
+        ))}
       </div>
     </section>
   );
 }
-
-/* ---------------------------
-   SKELETON LOADER
----------------------------- */
 
 function CategoryRowSkeleton() {
   return (
@@ -99,47 +91,39 @@ function CategoryRowSkeleton() {
   );
 }
 
-/* ---------------------------
-   MAIN PAGE
----------------------------- */
-
-export default function ProductsPageUI() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [productsByCategory, setProductsByCategory] = useState<Record<string, Product[]>>({});
+export default function CollectionPage() {
+  const [collections, setCollections] = useState<CollectionItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
+    let cancelled = false;
 
-      try {
-        const collectionsData = await apiClient<Array<Category & { products?: Product[] }>>(
-          "/api/v1/collections"
-        );
-
-        if (Array.isArray(collectionsData)) {
-          setCategories(collectionsData);
-
-          const productsMap: Record<string, Product[]> = {};
-          collectionsData.forEach((collection) => {
-            productsMap[collection._id] = collection.products || [];
-          });
-
-          setProductsByCategory(productsMap);
+    apiClient<CollectionItem[]>("/api/v1/collections")
+      .then((collectionsData) => {
+        if (!cancelled && Array.isArray(collectionsData)) {
+          setCollections(
+            collectionsData.filter(
+              (collection) => Array.isArray(collection.products) && collection.products.length > 0
+            )
+          );
         }
-      } catch (error) {
-        console.error("Failed to fetch data:", error);
-      }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch collections:", error);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
 
-      setLoading(false);
+    return () => {
+      cancelled = true;
     };
-
-    fetchData();
   }, []);
 
   return (
     <div className="min-h-screen bg-muted/30">
-      {/* Hero / Header Section */}
       <div className="bg-card border-b py-12 mb-10">
         <div className="container mx-auto px-4 sm:px-6">
           <h1 className="text-3xl sm:text-5xl font-black mb-4 tracking-tight">
@@ -154,29 +138,26 @@ export default function ProductsPageUI() {
 
       <div className="container mx-auto px-4 sm:px-6 pb-20">
         {loading ? (
-          // Show skeleton loaders
           <>
             <CategoryRowSkeleton />
             <CategoryRowSkeleton />
             <CategoryRowSkeleton />
           </>
-        ) : categories.length === 0 ? (
-          // Empty state
+        ) : collections.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-muted-foreground text-lg mb-4">
-              No categories available yet.
+              No products available right now.
             </p>
             <p className="text-sm text-muted-foreground">
-              Please add categories from the admin panel first.
+              Please check back soon or add products from the admin panel.
             </p>
           </div>
         ) : (
-          // Show actual data
-          categories.map((category) => (
+          collections.map((collection) => (
             <ProductRow
-              key={category._id}
-              category={category}
-              products={productsByCategory[category._id] || []}
+              key={collection._id}
+              category={collection}
+              products={collection.products || []}
             />
           ))
         )}

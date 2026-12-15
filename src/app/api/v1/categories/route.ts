@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/db";
 import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
   handleRouteError,
+  UnauthorizedError,
   ForbiddenError,
   ValidationError,
   DuplicateResourceError,
@@ -18,8 +19,10 @@ export async function POST(req: NextRequest) {
 
     // Auth check - Admin only
     const session = await getServerSession(authOptions);
-    // @ts-ignore
-    if (!session || session.user?.role !== "ADMIN") {
+    if (!session?.user) {
+      throw new UnauthorizedError("Authentication required");
+    }
+    if (session.user.role !== "ADMIN") {
       throw new ForbiddenError("Admin access required to create categories");
     }
 

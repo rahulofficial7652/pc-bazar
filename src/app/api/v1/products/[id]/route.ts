@@ -93,7 +93,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     if (!session?.user) {
       throw new UnauthorizedError("Authentication required");
     }
-    if ((session.user as { role?: string }).role !== "ADMIN") {
+    if (session.user.role !== "ADMIN") {
       throw new ForbiddenError("Admin access required to update products");
     }
 
@@ -185,7 +185,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     if (!session?.user) {
       throw new UnauthorizedError("Authentication required");
     }
-    if ((session.user as { role?: string }).role !== "ADMIN") {
+    if (session.user.role !== "ADMIN") {
       throw new ForbiddenError("Admin access required to delete products");
     }
 

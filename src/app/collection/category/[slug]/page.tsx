@@ -40,7 +40,7 @@ function ProductSkeleton() {
 /* ---------------------------
    Category Products Page
 ---------------------------- */
-export default function CategoryProductsPage() {
+export default function CategoryCollectionPage() {
     const params = useParams();
     const router = useRouter();
     const slug = params.slug as string;

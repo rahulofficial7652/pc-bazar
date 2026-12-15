@@ -7,6 +7,7 @@ import { Category } from "@/models/category";
 import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
     handleRouteError,
+    UnauthorizedError,
     ForbiddenError,
     ValidationError,
     DuplicateResourceError,
@@ -19,7 +20,10 @@ export async function POST(req: NextRequest) {
 
         // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
+        if (!session?.user) {
+            throw new UnauthorizedError("Authentication required");
+        }
+        if (session.user.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required to create products");
         }
 

@@ -1,42 +1,76 @@
 import { toast } from "sonner";
+import { ERROR_CODES } from "@/lib/errors/errorCodes";
 import { getUserMessage } from "./error-map";
 
-interface ApiResponse<T = any> {
+interface ApiResponsePayload<T = unknown> {
     success: boolean;
     data?: T;
     error?: {
         code: string;
-        message: string; // We ignore this message in UI logic as per rule, but it's there.
+        message: string;
     };
-    message?: string; // Sometimes success message in top level or inside? The backend sends { success: true, message, data } OR { success: false, error: { code, message } }
+    message?: string;
 }
 
-export async function apiClient<T>(url: string, options: RequestInit = {}): Promise<T | null> {
+export interface ApiClientOptions extends RequestInit {
+    silent?: boolean;
+}
+
+export async function apiClient<T>(
+    url: string,
+    options: ApiClientOptions = {}
+): Promise<T | null> {
+    const { silent = false, headers, ...fetchOptions } = options;
+
     try {
         const res = await fetch(url, {
             headers: {
                 "Content-Type": "application/json",
-                ...options.headers,
+                ...headers,
             },
-            ...options,
+            ...fetchOptions,
         });
 
-        const json: ApiResponse<T> = await res.json();
-
-        if (!json.success && json.error) {
-            const userMessage = getUserMessage(json.error.code);
-            toast.error(userMessage); // Use error variant
+        let json: ApiResponsePayload<T> | null = null;
+        try {
+            json = (await res.json()) as ApiResponsePayload<T>;
+        } catch {
+            if (!silent) {
+                toast.error(
+                    res.status >= 500
+                        ? getUserMessage(ERROR_CODES.INTERNAL_SERVER_ERROR)
+                        : "Invalid server response."
+                );
+            }
             return null;
         }
 
-        if (json.success && json.message && options.method && options.method !== "GET") {
-             toast.success(json.message); // Use success variant
+        if (!res.ok || !json.success) {
+            if (!silent) {
+                const code = json.error?.code || ERROR_CODES.INTERNAL_SERVER_ERROR;
+                const message =
+                    res.status >= 500
+                        ? getUserMessage(code)
+                        : json.error?.message || getUserMessage(code);
+                toast.error(message);
+            }
+            return null;
         }
 
-        return json.data as T;
+        if (
+            !silent &&
+            json.message &&
+            fetchOptions.method &&
+            fetchOptions.method.toUpperCase() !== "GET"
+        ) {
+            toast.success(json.message);
+        }
 
-    } catch (err) {
-        toast.error("Failed to connect to the server.");
+        return (json.data ?? null) as T;
+    } catch {
+        if (!silent) {
+            toast.error("Failed to connect to the server.");
+        }
         return null;
     }
 }

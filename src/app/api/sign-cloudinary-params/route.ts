@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     if (!session?.user) {
       throw new UnauthorizedError("Authentication required");
     }
-    if ((session.user as { role?: string }).role !== "ADMIN") {
+    if (session.user.role !== "ADMIN") {
       throw new ForbiddenError("Admin access required");
     }
 

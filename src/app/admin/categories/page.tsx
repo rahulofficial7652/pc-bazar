@@ -93,7 +93,6 @@ export default function AdminCategoriesPage() {
     });
 
     if (res) {
-      toast.success("Category deleted successfully!");
       fetchCategories();
       setDeleteId(null);
     }
@@ -111,7 +110,6 @@ export default function AdminCategoriesPage() {
     });
 
     if (res) {
-      toast.success("Category created successfully!");
       fetchCategories();
       setIsCreateOpen(false);
       setFormData({ name: "", slug: "", description: "" });
@@ -130,7 +128,6 @@ export default function AdminCategoriesPage() {
     });
 
     if (res) {
-      toast.success("Category updated successfully!");
       fetchCategories();
       setEditCategory(null);
       setFormData({ name: "", slug: "", description: "" });

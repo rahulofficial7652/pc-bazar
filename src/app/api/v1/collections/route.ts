@@ -29,6 +29,7 @@ export async function GET() {
             as: "products",
           },
         },
+        { $match: { "products.0": { $exists: true } } },
       ]);
 
       return ApiResponse.success(collections);

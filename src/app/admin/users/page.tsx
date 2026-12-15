@@ -58,7 +58,7 @@ export default function UsersManagementPage() {
     const fetchUsers = useCallback(async () => {
         setLoading(true);
         try {
-            const data = await apiClient<{ users: User[] } | User[]>("/api/admin/users");
+            const data = await apiClient<{ users: User[] } | User[]>("/api/v1/admin/users");
             if (data) setUsers(Array.isArray(data) ? data : data.users || []);
         } catch {
             toast.error("Failed to fetch users");
@@ -92,20 +92,17 @@ export default function UsersManagementPage() {
     };
 
     const handleToggleStatus = async (userId: string, currentStatus: boolean) => {
-        try {
-            await apiClient("/api/admin/users", {
-                method: "PATCH",
-                body: JSON.stringify({ id: userId, isActive: !currentStatus })
-            });
+        const res = await apiClient("/api/v1/admin/users", {
+            method: "PATCH",
+            body: JSON.stringify({ id: userId, isActive: !currentStatus })
+        });
 
+        if (res) {
             setUsers(
                 users.map((u) =>
                     u.id === userId ? { ...u, isActive: !u.isActive } : u
                 )
             );
-            toast.success("User status updated");
-        } catch (error) {
-            toast.error("Failed to update status");
         }
     };
 

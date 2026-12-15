@@ -1,4 +1,4 @@
-import mongoose, { Schema, models, model } from "mongoose";
+import { Schema, models, model } from "mongoose";
 
 const userSchema = new Schema({
   email: { type: String, required: true, unique: true },
@@ -16,13 +16,14 @@ const userSchema = new Schema({
   }],
   addresses: [{
     type: { type: String, enum: ["home", "work", "other"], default: "home" },
-    name: { type: String },
+    fullName: { type: String },
     phone: { type: String },
     addressLine1: { type: String },
     addressLine2: { type: String },
     city: { type: String },
     state: { type: String },
     pincode: { type: String },
+    country: { type: String, default: "India" },
     isDefault: { type: Boolean, default: false }
   }]
 }, { timestamps: true });

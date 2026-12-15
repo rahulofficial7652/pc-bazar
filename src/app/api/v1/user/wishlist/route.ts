@@ -10,12 +10,11 @@ import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
     handleRouteError,
     UnauthorizedError,
-    DatabaseError,
     ResourceNotFoundError,
     ValidationError
 } from "@/lib/errors";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
     try {
         await connectDB();
         const session = await getServerSession(authOptions);
@@ -64,7 +63,7 @@ export async function POST(req: NextRequest) {
         }
 
         const alreadyInWishlist = user.wishlist.some(
-            (id: any) => id.toString() === productId
+            (id: mongoose.Types.ObjectId) => id.toString() === productId
         );
 
         let message = "";
@@ -107,7 +106,9 @@ export async function DELETE(req: NextRequest) {
             throw new UnauthorizedError("User record not found. Please log in again.");
         }
 
-        user.wishlist = user.wishlist.filter((id: any) => id.toString() !== productId);
+        user.wishlist = user.wishlist.filter(
+            (id: mongoose.Types.ObjectId) => id.toString() !== productId
+        );
 
         await user.save();
 

@@ -10,13 +10,15 @@ import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
     handleRouteError,
     UnauthorizedError,
-    DatabaseError,
     ResourceNotFoundError,
     ValidationError
 } from "@/lib/errors";
 
-// GET: Fetch user's cart
-export async function GET(req: NextRequest) {
+interface CartSubdoc {
+    product: mongoose.Types.ObjectId | Record<string, unknown> | null;
+    quantity: number;
+}
+export async function GET() {
     try {
         await connectDB();
         const session = await getServerSession(authOptions);
@@ -37,7 +39,7 @@ export async function GET(req: NextRequest) {
         }
 
         // Filter out any products that might have been deleted but still exist in cart
-        const validCart = user.cart.filter((item: any) => item.product != null);
+        const validCart = user.cart.filter((item: CartSubdoc) => item.product != null);
 
         // Ensure calculations are done (if needed, but frontend can handle totals)
         // If we want to return total price, we can calculate here. 
@@ -93,7 +95,7 @@ export async function POST(req: NextRequest) {
         }
 
         const cartItemIndex = user.cart.findIndex(
-            (item: any) => item.product.toString() === productId
+            (item: CartSubdoc) => item.product?.toString() === productId
         );
 
         if (cartItemIndex > -1) {
@@ -107,7 +109,7 @@ export async function POST(req: NextRequest) {
         await user.save();
 
         await user.populate({ path: "cart.product", model: Product });
-        const validCart = user.cart.filter((item: any) => item.product != null);
+        const validCart = user.cart.filter((item: CartSubdoc) => item.product != null);
 
         return ApiResponse.success(validCart, "Item added to cart");
 
@@ -144,7 +146,7 @@ export async function PUT(req: NextRequest) {
         }
 
         const cartItemIndex = user.cart.findIndex(
-            (item: any) => item.product.toString() === productId
+            (item: CartSubdoc) => item.product?.toString() === productId
         );
 
         if (cartItemIndex === -1) {
@@ -161,7 +163,7 @@ export async function PUT(req: NextRequest) {
         await user.save(); // Save the updated user document
 
         await user.populate({ path: "cart.product", model: Product });
-        const validCart = user.cart.filter((item: any) => item.product != null);
+        const validCart = user.cart.filter((item: CartSubdoc) => item.product != null);
 
         return ApiResponse.success(validCart, "Cart updated");
 
@@ -195,13 +197,13 @@ export async function DELETE(req: NextRequest) {
 
         // Filter out the item
         user.cart = user.cart.filter(
-            (item: any) => item.product.toString() !== productId
+            (item: CartSubdoc) => item.product?.toString() !== productId
         );
 
         await user.save();
 
         await user.populate({ path: "cart.product", model: Product });
-        const validCart = user.cart.filter((item: any) => item.product != null);
+        const validCart = user.cart.filter((item: CartSubdoc) => item.product != null);
 
         return ApiResponse.success(validCart, "Item removed from cart");
 

@@ -171,7 +171,6 @@ export default function AdminProductsPage() {
     });
 
     if (res) {
-      toast.success("Product deleted successfully!");
       fetchData();
       setDeleteId(null);
     }

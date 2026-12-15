@@ -66,9 +66,14 @@ type Order = {
   updatedAt: string;
   shippingAddress: string;
   shippingAddressFull?: {
+    fullName?: string;
     fullname?: string;
+    addressLine1?: string;
+    addressLine2?: string;
     address?: string;
     city?: string;
+    state?: string;
+    pincode?: string;
     postalCode?: string;
     country?: string;
     phone?: string;
@@ -122,7 +127,7 @@ export default function OrdersManagementPage() {
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiClient<{ orders: any[] }>("/api/orders?admin=true&limit=100");
+      const data = await apiClient<{ orders: any[] }>("/api/v1/orders?admin=true&limit=100");
       if (data && data.orders) {
         // Map API response to UI Order type
         const mappedOrders = data.orders.map((o: any) => ({
@@ -142,7 +147,13 @@ export default function OrdersManagementPage() {
           })),
           createdAt: o.createdAt,
           updatedAt: o.updatedAt,
-          shippingAddress: `${o.shippingAddress?.city || ""}${o.shippingAddress?.postalCode ? `, ${o.shippingAddress.postalCode}` : ""}`,
+          shippingAddress: `${o.shippingAddress?.city || ""}${
+            o.shippingAddress?.state ? `, ${o.shippingAddress.state}` : ""
+          }${
+            o.shippingAddress?.pincode || o.shippingAddress?.postalCode
+              ? ` - ${o.shippingAddress.pincode || o.shippingAddress.postalCode}`
+              : ""
+          }`,
           shippingAddressFull: o.shippingAddress,
         }));
         setOrders(mappedOrders);
@@ -188,34 +199,29 @@ export default function OrdersManagementPage() {
   const handleUpdateStatus = async () => {
     if (!editingOrder || !newStatus) return;
 
-    try {
-      const res = await apiClient<any>(`/api/orders/${editingOrder.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          status: newStatus.toUpperCase(),
-          paymentStatus: newPaymentStatus,
-        })
-      });
+    const res = await apiClient<any>(`/api/v1/orders/${editingOrder.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: newStatus.toUpperCase(),
+        paymentStatus: newPaymentStatus,
+      })
+    });
 
-      if (res) {
-        setOrders(
-          orders.map((o) =>
-            o.id === editingOrder.id
-              ? {
-                  ...o,
-                  status: newStatus as Order["status"],
-                  paymentStatus: newPaymentStatus,
-                  updatedAt: new Date().toISOString(),
-                }
-              : o
-          )
-        );
-        toast.success(`Order status updated to ${newStatus}`);
-        setEditingOrder(null);
-        setNewStatus("");
-      }
-    } catch (error) {
-      toast.error("Failed to update order status");
+    if (res) {
+      setOrders(
+        orders.map((o) =>
+          o.id === editingOrder.id
+            ? {
+                ...o,
+                status: newStatus as Order["status"],
+                paymentStatus: newPaymentStatus,
+                updatedAt: new Date().toISOString(),
+              }
+            : o
+        )
+      );
+      setEditingOrder(null);
+      setNewStatus("");
     }
   };
 
@@ -581,10 +587,25 @@ export default function OrdersManagementPage() {
               {viewingOrder.shippingAddressFull && (
                 <div className="rounded-lg border p-3 text-sm space-y-1">
                   <p className="font-semibold">Shipping Address</p>
-                  <p>{viewingOrder.shippingAddressFull.fullname}</p>
+                  <p>
+                    {viewingOrder.shippingAddressFull.fullName ||
+                      viewingOrder.shippingAddressFull.fullname}
+                  </p>
                   <p className="text-muted-foreground">
-                    {viewingOrder.shippingAddressFull.address}, {viewingOrder.shippingAddressFull.city} -{" "}
-                    {viewingOrder.shippingAddressFull.postalCode}
+                    {viewingOrder.shippingAddressFull.addressLine1 ||
+                      viewingOrder.shippingAddressFull.address}
+                    {viewingOrder.shippingAddressFull.addressLine2
+                      ? `, ${viewingOrder.shippingAddressFull.addressLine2}`
+                      : ""}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {viewingOrder.shippingAddressFull.city}
+                    {viewingOrder.shippingAddressFull.state
+                      ? `, ${viewingOrder.shippingAddressFull.state}`
+                      : ""}{" "}
+                    -{" "}
+                    {viewingOrder.shippingAddressFull.pincode ||
+                      viewingOrder.shippingAddressFull.postalCode}
                   </p>
                   <p className="text-muted-foreground">
                     Phone: {viewingOrder.shippingAddressFull.phone}

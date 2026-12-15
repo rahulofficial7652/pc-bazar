@@ -28,7 +28,7 @@ export const authOptions: NextAuthOptions = {
                     credentials.email === adminEmail &&
                     credentials.password === adminPassword
                 ) {
-                    return { id: "admin", name: "Admin", email: adminEmail, role: "ADMIN" };
+                    return { id: "admin", name: "Admin", email: adminEmail, role: "ADMIN" as const };
                 }
 
                 // 2. Check Database for regular users
@@ -59,7 +59,7 @@ export const authOptions: NextAuthOptions = {
                         id: user._id.toString(),
                         name: user.name,
                         email: user.email,
-                        role: user.role,
+                        role: (user.role === "ADMIN" ? "ADMIN" : "USER") as "USER" | "ADMIN",
                     };
                 } catch (error) {
                     const { logger } = await import("@/lib/utils/logger");
@@ -117,7 +117,7 @@ export const authOptions: NextAuthOptions = {
         async jwt({ token, user, account, trigger, session }) {
             if (user) {
                 token.id = user.id;
-                token.role = (user as { role?: string }).role || "USER";
+                token.role = user.role === "ADMIN" ? "ADMIN" : "USER";
             }
             if (trigger === "update" && session?.name) {
                 token.name = session.name;
@@ -131,7 +131,7 @@ export const authOptions: NextAuthOptions = {
                     const dbUser = await User.findOne({ email });
                     if (dbUser) {
                         token.id = dbUser._id.toString();
-                        token.role = dbUser.role;
+                        token.role = dbUser.role === "ADMIN" ? "ADMIN" : "USER";
                     }
                 } catch (error) {
                     const { logger } = await import("@/lib/utils/logger");
@@ -142,9 +142,8 @@ export const authOptions: NextAuthOptions = {
         },
         async session({ session, token }) {
             if (session.user) {
-                const sessionUser = session.user as { id?: unknown; role?: unknown };
-                sessionUser.id = token.id;
-                sessionUser.role = token.role;
+                session.user.id = token.id;
+                session.user.role = token.role;
             }
             return session;
         },

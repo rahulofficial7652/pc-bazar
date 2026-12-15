@@ -25,13 +25,15 @@ import {
 interface SavedAddress {
     _id: string;
     type: "home" | "work" | "other";
-    name: string;
+    fullName?: string;
+    name?: string;
     phone: string;
     addressLine1: string;
     addressLine2?: string;
     city: string;
     state: string;
     pincode: string;
+    country?: string;
     isDefault: boolean;
 }
 
@@ -50,13 +52,14 @@ export default function CheckoutPage() {
     const [savingAddress, setSavingAddress] = useState(false);
     const [newAddress, setNewAddress] = useState({
         type: "home" as "home" | "work" | "other",
-        name: "",
+        fullName: "",
         phone: "",
         addressLine1: "",
         addressLine2: "",
         city: "",
         state: "",
         pincode: "",
+        country: "India",
         isDefault: false,
     });
 
@@ -71,7 +74,7 @@ export default function CheckoutPage() {
             if (!session?.user?.email) return;
             setAddressesLoading(true);
             try {
-                const data = await apiClient<{ addresses: SavedAddress[] }>("/api/user/addresses");
+                const data = await apiClient<{ addresses: SavedAddress[] }>("/api/v1/user/addresses");
                 const list = data?.addresses || [];
                 setAddresses(list);
                 if (list.length > 0) {
@@ -97,7 +100,7 @@ export default function CheckoutPage() {
         e.preventDefault();
         setSavingAddress(true);
         try {
-            const res = await apiClient<{ address: SavedAddress }>("/api/user/addresses", {
+            const res = await apiClient<{ address: SavedAddress }>("/api/v1/user/addresses", {
                 method: "POST",
                 body: JSON.stringify(newAddress),
             });
@@ -108,18 +111,17 @@ export default function CheckoutPage() {
                 setShowNewAddressForm(false);
                 setNewAddress({
                     type: "home",
-                    name: "",
+                    fullName: "",
                     phone: "",
                     addressLine1: "",
                     addressLine2: "",
                     city: "",
                     state: "",
                     pincode: "",
+                    country: "India",
                     isDefault: false,
                 });
             }
-        } catch {
-            toast.error("Failed to save address");
         } finally {
             setSavingAddress(false);
         }
@@ -151,18 +153,14 @@ export default function CheckoutPage() {
                         image: item.product.images?.[0] || "",
                     })),
                     shippingAddress: {
-                        fullname: selectedAddress.name,
-                        address: [
-                            selectedAddress.addressLine1,
-                            selectedAddress.addressLine2,
-                            selectedAddress.state,
-                        ]
-                            .filter(Boolean)
-                            .join(", "),
-                        city: selectedAddress.city,
-                        postalCode: selectedAddress.pincode,
-                        country: "India",
+                        fullName: selectedAddress.fullName || selectedAddress.name || "",
                         phone: selectedAddress.phone,
+                        addressLine1: selectedAddress.addressLine1,
+                        addressLine2: selectedAddress.addressLine2 || "",
+                        city: selectedAddress.city,
+                        state: selectedAddress.state,
+                        pincode: selectedAddress.pincode,
+                        country: selectedAddress.country || "India",
                     },
                     totalAmount,
                     paymentMethod,
@@ -173,8 +171,6 @@ export default function CheckoutPage() {
                 await refreshCart();
                 router.push("/account/orders");
             }
-        } catch {
-            toast.error("Failed to place order");
         } finally {
             setPlacingOrder(false);
         }
@@ -261,7 +257,9 @@ export default function CheckoutPage() {
                                                     </div>
                                                     {isSelected && <CheckCircle2 className="h-4 w-4 text-primary" />}
                                                 </div>
-                                                <p className="font-medium text-sm">{addr.name}</p>
+                                                <p className="font-medium text-sm">
+                                                    {addr.fullName || addr.name}
+                                                </p>
                                                 <p className="text-sm text-muted-foreground">{addr.addressLine1}</p>
                                                 {addr.addressLine2 && (
                                                     <p className="text-sm text-muted-foreground">{addr.addressLine2}</p>
@@ -302,8 +300,10 @@ export default function CheckoutPage() {
                                             <Label htmlFor="checkout-addr-name">Full Name</Label>
                                             <Input
                                                 id="checkout-addr-name"
-                                                value={newAddress.name}
-                                                onChange={(e) => setNewAddress({ ...newAddress, name: e.target.value })}
+                                                value={newAddress.fullName}
+                                                onChange={(e) =>
+                                                    setNewAddress({ ...newAddress, fullName: e.target.value })
+                                                }
                                                 required
                                             />
                                         </div>

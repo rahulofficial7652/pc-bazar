@@ -44,13 +44,13 @@ export default function AccountDashboard() {
             setLoading(true);
             try {
                 const [ordersRes, wishlistRes, addressesRes] = await Promise.all([
-                    apiClient<{ orders: any[] }>("/api/orders"),
-                    apiClient<{ wishlist: any[] }>("/api/user/wishlist"),
-                    apiClient<{ addresses: any[] }>("/api/user/addresses"),
+                    apiClient<{ orders: any[] }>("/api/v1/orders"),
+                    apiClient<any[]>("/api/v1/user/wishlist"),
+                    apiClient<{ addresses: any[] }>("/api/v1/user/addresses"),
                 ]);
 
                 const ordersData = ordersRes?.orders || [];
-                const wishlistData = wishlistRes?.wishlist || [];
+                const wishlistData = Array.isArray(wishlistRes) ? wishlistRes : [];
                 const addressesData = addressesRes?.addresses || [];
 
                 setStats({

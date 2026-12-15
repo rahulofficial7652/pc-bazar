@@ -23,10 +23,8 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchStats = async () => {
       setLoading(true);
-
-      setLoading(true);
       try {
-        const res = await apiClient<any>("/api/admin/stats");
+        const res = await apiClient<any>("/api/v1/admin/stats");
         if (res) {
           setStats(res);
         }

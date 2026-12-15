@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/login?callbackUrl=/admin");
   }
 
-  if ((session.user as { role?: string }).role !== "ADMIN") {
+  if (session.user.role !== "ADMIN") {
     redirect("/account");
   }
 
