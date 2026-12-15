@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
-import User from "@/models/user";
 import { Order } from "@/models/order";
+import { createOrderForUser } from "@/lib/orders/createOrder";
 import { ApiResponse } from "@/lib/utils/apiResponse";
 import { handleRouteError } from "@/lib/errors/handleRouteError";
 import { AppError } from "@/lib/errors/AppError";
@@ -27,11 +27,10 @@ export async function GET(req: NextRequest) {
         const limit = parseInt(searchParams.get("limit") || "20");
         const page = parseInt(searchParams.get("page") || "1");
 
-        let query = {};
-         // @ts-ignore
-        if (session.user.role !== "ADMIN") {
-             // @ts-ignore
-             query = { user: session.user.id };
+        let query: Record<string, unknown> = {};
+        const sessionUser = session.user as { id?: string; role?: string };
+        if (sessionUser.role !== "ADMIN") {
+             query = { user: sessionUser.id };
         }
 
         const orders = await Order.find(query)
@@ -63,25 +62,22 @@ export async function POST(req: NextRequest) {
         }
 
         const body = await req.json();
-        const { items, shippingAddress, totalAmount, paymentMethod } = body;
+        const { items, shippingAddress, paymentMethod } = body;
 
-        if (!items || items.length === 0 || !shippingAddress || !totalAmount) {
-             throw new AppError({
-                code: ERROR_CODES.INVALID_INPUT,
-                message: "Invalid order data",
-                statusCode: 400
+        const userId = (session.user as { id?: string }).id;
+        if (!userId) {
+            throw new AppError({
+                code: ERROR_CODES.UNAUTHORIZED,
+                message: "Unauthorized",
+                statusCode: 401
             });
         }
 
-        const order = await Order.create({
-            // @ts-ignore
-            user: session.user.id,
+        const order = await createOrderForUser({
+            userId,
             items,
             shippingAddress,
-            totalAmount,
             paymentMethod,
-            status: "PENDING",
-            isPaid: false
         });
 
         return ApiResponse.success(order, "Order placed successfully", 201);

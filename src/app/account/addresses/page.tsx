@@ -155,9 +155,10 @@ export default function AddressesPage() {
         if (!confirm("Are you sure you want to delete this address?")) return;
 
         try {
-            await apiClient(`/api/user/addresses?id=${id}`, { method: "DELETE" });
-            setAddresses(addresses.filter(addr => addr.id !== id));
-            toast.success("Address deleted successfully");
+            const res = await apiClient(`/api/user/addresses?id=${id}`, { method: "DELETE" });
+            if (res) {
+                setAddresses(addresses.filter(addr => addr.id !== id));
+            }
         } catch (error) {
             toast.error("Failed to delete address");
         }

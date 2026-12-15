@@ -67,4 +67,10 @@ const productSchema = new Schema({
   isFeatured: { type: Boolean, default: false },
 }, { timestamps: true });
 
+productSchema.index({ isActive: 1, createdAt: -1 });
+productSchema.index({ category: 1, isActive: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, isFeatured: 1 });
+productSchema.index({ brand: 1, isActive: 1 });
+productSchema.index({ name: "text", description: "text", brand: "text", tags: "text" });
+
 export const Product = models.Product || model("Product", productSchema);

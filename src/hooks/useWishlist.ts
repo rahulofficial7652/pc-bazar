@@ -1,54 +1,87 @@
+"use client";
 
-import { useState, useEffect } from 'react';
-import { apiClient } from '@/lib/frontend/api-client';
-import { toast } from 'sonner';
-import { useSession } from 'next-auth/react';
-import { Product } from '@/types';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { apiClient } from "@/lib/frontend/api-client";
+import { toast } from "sonner";
+import { useSession } from "next-auth/react";
+import { Product } from "@/types";
 
-export function useWishlist() {
+interface WishlistContextValue {
+    wishlist: Product[];
+    loading: boolean;
+    addToWishlist: (product: Product) => Promise<void>;
+    removeFromWishlist: (productId: string) => Promise<void>;
+    isInWishlist: (productId: string) => boolean;
+    refreshWishlist: () => Promise<void>;
+}
+
+const WishlistContext = createContext<WishlistContextValue | undefined>(undefined);
+
+export function WishlistProvider({ children }: { children: React.ReactNode }) {
     const { data: session } = useSession();
-    const [wishlist, setWishlist] = useState<Product[]>([]);
-    const [loading, setLoading] = useState(false);
+    const userEmail = session?.user?.email;
+    const [wishlistState, setWishlist] = useState<Product[]>([]);
+    const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
 
-    const fetchWishlist = async () => {
-        if (!session) return;
-        setLoading(true);
+    const wishlist = useMemo(() => (userEmail ? wishlistState : []), [userEmail, wishlistState]);
+    const loading = Boolean(userEmail && loadedEmail !== userEmail) || refreshing;
+
+    const fetchWishlist = useCallback(async () => {
+        if (!userEmail) return;
+        setRefreshing(true);
         try {
-            const data = await apiClient<Product[]>('/api/v1/user/wishlist');
+            const data = await apiClient<Product[]>("/api/v1/user/wishlist");
             if (data) {
                 setWishlist(data);
             }
         } catch (error) {
             console.error("Failed to fetch wishlist", error);
         } finally {
-            setLoading(false);
+            setLoadedEmail(userEmail);
+            setRefreshing(false);
         }
-    };
+    }, [userEmail]);
 
     useEffect(() => {
-        if (session) {
-            fetchWishlist();
-        } else {
-            setWishlist([]);
-        }
-    }, [session]);
+        if (!userEmail) return;
+        let cancelled = false;
 
-    const addToWishlist = async (product: Product) => {
-        if (!session) {
+        apiClient<Product[]>("/api/v1/user/wishlist")
+            .then((data) => {
+                if (!cancelled && data) {
+                    setWishlist(data);
+                }
+            })
+            .catch((error) => {
+                console.error("Failed to fetch wishlist", error);
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoadedEmail(userEmail);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [userEmail]);
+
+    const addToWishlist = useCallback(async (product: Product) => {
+        if (!userEmail) {
             toast.error("Please login to add to wishlist");
             return;
         }
 
         const oldWishlist = [...wishlist];
-        // Optimistic add
-        if (!wishlist.some(p => p._id === product._id)) {
+        if (!wishlist.some((p) => p._id === product._id)) {
             setWishlist([...wishlist, product]);
         }
 
         try {
-            const res = await apiClient<Product[]>('/api/v1/user/wishlist', {
-                method: 'POST',
-                body: JSON.stringify({ productId: product._id })
+            const res = await apiClient<Product[]>("/api/v1/user/wishlist", {
+                method: "POST",
+                body: JSON.stringify({ productId: product._id }),
             });
 
             if (res) {
@@ -57,22 +90,22 @@ export function useWishlist() {
             } else {
                 setWishlist(oldWishlist);
             }
-        } catch (error) {
+        } catch {
             setWishlist(oldWishlist);
             toast.error("Failed to add to wishlist");
         }
-    };
+    }, [userEmail, wishlist]);
 
-    const removeFromWishlist = async (productId: string) => {
-        if (!session) return;
+    const removeFromWishlist = useCallback(async (productId: string) => {
+        if (!userEmail) return;
 
         const oldWishlist = [...wishlist];
-        setWishlist(wishlist.filter(item => item._id !== productId));
+        setWishlist(wishlist.filter((item) => item._id !== productId));
 
         try {
             const res = await apiClient<Product[]>(`/api/v1/user/wishlist?productId=${productId}`, {
-                method: 'DELETE'
-            }); // Note: API returns updated list
+                method: "DELETE",
+            });
 
             if (res) {
                 setWishlist(res);
@@ -80,20 +113,33 @@ export function useWishlist() {
             } else {
                 setWishlist(oldWishlist);
             }
-        } catch (error) {
+        } catch {
             setWishlist(oldWishlist);
             toast.error("Failed to remove from wishlist");
         }
-    };
+    }, [userEmail, wishlist]);
 
-    const isInWishlist = (productId: string) => wishlist.some(p => p._id === productId);
+    const isInWishlist = useCallback(
+        (productId: string) => wishlist.some((p) => p._id === productId),
+        [wishlist]
+    );
 
-    return {
+    const value: WishlistContextValue = {
         wishlist,
         loading,
         addToWishlist,
         removeFromWishlist,
         isInWishlist,
-        refreshWishlist: fetchWishlist
+        refreshWishlist: fetchWishlist,
     };
+
+    return React.createElement(WishlistContext.Provider, { value }, children);
+}
+
+export function useWishlist() {
+    const context = useContext(WishlistContext);
+    if (!context) {
+        throw new Error("useWishlist must be used within a WishlistProvider");
+    }
+    return context;
 }

@@ -1,6 +1,7 @@
 
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
+import mongoose from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
@@ -61,8 +62,12 @@ export async function POST(req: NextRequest) {
 
         const { productId, quantity = 1 } = await req.json();
 
-        if (!productId) {
-            throw new ValidationError("Product ID is required");
+        if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
+            throw new ValidationError("Valid product ID is required");
+        }
+
+        if (typeof quantity !== "number" || quantity < 1) {
+            throw new ValidationError("Quantity must be at least 1");
         }
 
         const user = await User.findOne({ email: session.user.email });
@@ -72,7 +77,12 @@ export async function POST(req: NextRequest) {
             throw new UnauthorizedError("User account not found. Please re-login.");
         }
 
-        const product = await Product.findById(productId);
+        const productExists = await Product.exists({ _id: productId, isActive: true });
+        if (!productExists) {
+            throw new ResourceNotFoundError("Product");
+        }
+
+        const product = await Product.findById(productId).select("stock");
         if (!product) {
             throw new ResourceNotFoundError("Product");
         }
@@ -96,11 +106,10 @@ export async function POST(req: NextRequest) {
 
         await user.save();
 
-        // Re-fetch to return populated data if needed, or just return success
-        // Returning updated cart is better for UI sync
-        const updatedUser = await User.findOne({ email: session.user.email }).populate("cart.product");
+        await user.populate({ path: "cart.product", model: Product });
+        const validCart = user.cart.filter((item: any) => item.product != null);
 
-        return ApiResponse.success(updatedUser.cart, "Item added to cart");
+        return ApiResponse.success(validCart, "Item added to cart");
 
     } catch (error) {
         return handleRouteError(error, "POST /api/v1/user/cart");
@@ -119,8 +128,8 @@ export async function PUT(req: NextRequest) {
 
         const { productId, quantity } = await req.json();
 
-        if (!productId || quantity === undefined) {
-            throw new ValidationError("Product ID and quantity are required");
+        if (!productId || !mongoose.Types.ObjectId.isValid(productId) || quantity === undefined) {
+            throw new ValidationError("Valid product ID and quantity are required");
         }
 
         if (quantity < 1) {
@@ -130,6 +139,9 @@ export async function PUT(req: NextRequest) {
         }
 
         const user = await User.findOne({ email: session.user.email });
+        if (!user) {
+            throw new UnauthorizedError("User account not found. Please re-login.");
+        }
 
         const cartItemIndex = user.cart.findIndex(
             (item: any) => item.product.toString() === productId
@@ -148,9 +160,10 @@ export async function PUT(req: NextRequest) {
         user.cart[cartItemIndex].quantity = quantity;
         await user.save(); // Save the updated user document
 
-        const updatedUser = await User.findOne({ email: session.user.email }).populate("cart.product");
+        await user.populate({ path: "cart.product", model: Product });
+        const validCart = user.cart.filter((item: any) => item.product != null);
 
-        return ApiResponse.success(updatedUser.cart, "Cart updated");
+        return ApiResponse.success(validCart, "Cart updated");
 
     } catch (error) {
         return handleRouteError(error, "PUT /api/v1/user/cart");
@@ -176,6 +189,9 @@ export async function DELETE(req: NextRequest) {
         }
 
         const user = await User.findOne({ email: session.user.email });
+        if (!user) {
+            throw new UnauthorizedError("User account not found. Please re-login.");
+        }
 
         // Filter out the item
         user.cart = user.cart.filter(
@@ -184,9 +200,10 @@ export async function DELETE(req: NextRequest) {
 
         await user.save();
 
-        const updatedUser = await User.findOne({ email: session.user.email }).populate("cart.product");
+        await user.populate({ path: "cart.product", model: Product });
+        const validCart = user.cart.filter((item: any) => item.product != null);
 
-        return ApiResponse.success(updatedUser.cart, "Item removed from cart");
+        return ApiResponse.success(validCart, "Item removed from cart");
 
     } catch (error) {
         return handleRouteError(error, "DELETE /api/v1/user/cart");

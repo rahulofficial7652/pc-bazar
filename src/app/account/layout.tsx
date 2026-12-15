@@ -1,37 +1,21 @@
-"use client";
-
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions } from "@/lib/auth";
 import { AccountSidebar } from "@/components/account/AccountSidebar";
 
-export default function AccountLayout({
+export default async function AccountLayout({
     children,
 }: {
     children: React.ReactNode;
 }) {
-    const { data: session, status } = useSession();
-    const router = useRouter();
+    const session = await getServerSession(authOptions);
 
-    useEffect(() => {
-        if (status === "unauthenticated") {
-            router.push("/login?callbackUrl=/account");
-        } else if (status === "authenticated" && (session?.user as any)?.role === "ADMIN") {
-            router.push("/admin");
-        }
-    }, [status, session, router]);
-
-    if (status === "loading") {
-        return (
-            <div className="flex items-center justify-center min-h-screen">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
+    if (!session?.user) {
+        redirect("/login?callbackUrl=/account");
     }
 
-    if (!session) {
-        return null;
+    if ((session.user as { role?: string }).role === "ADMIN") {
+        redirect("/admin");
     }
 
     return (

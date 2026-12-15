@@ -19,8 +19,7 @@ export async function POST(req: NextRequest) {
 
         // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        // @ts-ignore
-        if (!session || session.user?.role !== "ADMIN") {
+        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required to create products");
         }
 
@@ -130,23 +129,38 @@ export async function POST(req: NextRequest) {
     }
 }
 
+const ALLOWED_SORT_FIELDS = new Set([
+    "createdAt",
+    "price",
+    "discountPrice",
+    "name",
+    "stock",
+]);
+
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function GET(req: NextRequest) {
     try {
         await connectDB();
 
         // Parse query params
         const { searchParams } = new URL(req.url);
-        const page = parseInt(searchParams.get("page") || "1");
-        const limit = parseInt(searchParams.get("limit") || "10");
+        const rawPage = Number.parseInt(searchParams.get("page") || "1", 10);
+        const rawLimit = Number.parseInt(searchParams.get("limit") || "10", 10);
+        const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+        const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 10, 1), 100);
         const category = searchParams.get("category");
         const brand = searchParams.get("brand");
-        const sortBy = searchParams.get("sortBy") || "createdAt";
-        const order = searchParams.get("order") || "desc";
+        const requestedSortBy = searchParams.get("sortBy") || "createdAt";
+        const sortBy = ALLOWED_SORT_FIELDS.has(requestedSortBy) ? requestedSortBy : "createdAt";
+        const order = searchParams.get("order") === "asc" ? "asc" : "desc";
         const search = searchParams.get("search");
         const isFeatured = searchParams.get("isFeatured");
 
         // Build query
-        const query: any = { isActive: true };
+        const query: Record<string, unknown> = { isActive: true };
 
         if (isFeatured === "true") {
             query.isFeatured = true;
@@ -159,24 +173,30 @@ export async function GET(req: NextRequest) {
             query.brand = brand;
         }
         if (search) {
-            query.$or = [
-                { name: { $regex: search, $options: "i" } },
-                { description: { $regex: search, $options: "i" } },
-            ];
+            const escapedSearch = escapeRegex(search.trim());
+            if (escapedSearch) {
+                query.$or = [
+                    { name: { $regex: escapedSearch, $options: "i" } },
+                    { description: { $regex: escapedSearch, $options: "i" } },
+                ];
+            }
         }
 
         // Sort options
-        const sortOptions: any = { [sortBy]: order === "asc" ? 1 : -1 };
+        const sortOptions: Record<string, 1 | -1> = { [sortBy]: order === "asc" ? 1 : -1 };
 
         // Fetch products with error handling
         try {
-            const products = await Product.find(query)
-                .populate({ path: "category", model: Category })
-                .sort(sortOptions)
-                .skip((page - 1) * limit)
-                .limit(limit);
+            const [products, totalProducts] = await Promise.all([
+                Product.find(query)
+                    .populate({ path: "category", model: Category })
+                    .sort(sortOptions)
+                    .skip((page - 1) * limit)
+                    .limit(limit)
+                    .lean(),
+                Product.countDocuments(query),
+            ]);
 
-            const totalProducts = await Product.countDocuments(query);
             const totalPages = Math.ceil(totalProducts / limit);
 
             const response = {

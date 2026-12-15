@@ -167,6 +167,7 @@ export default function OrdersManagementPage() {
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState("");
+  const [newPaymentStatus, setNewPaymentStatus] = useState<Order["paymentStatus"]>("pending");
 
   useEffect(() => {
     fetchOrders();
@@ -184,7 +185,7 @@ export default function OrdersManagementPage() {
           customerName: o.user?.name || "Unknown", // Populate user name needed in API!
           customerEmail: o.user?.email || "Unknown",
           status: o.status.toLowerCase(), // API returns UPPERCASE enum
-          paymentStatus: o.paymentStatus || "pending",
+          paymentStatus: o.paymentStatus || (o.isPaid ? "paid" : "pending"),
           total: o.totalAmount,
           items: o.items.length,
           createdAt: o.createdAt,
@@ -233,14 +234,22 @@ export default function OrdersManagementPage() {
     try {
       const res = await apiClient<any>(`/api/orders/${editingOrder.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: newStatus.toUpperCase() })
+        body: JSON.stringify({
+          status: newStatus.toUpperCase(),
+          paymentStatus: newPaymentStatus,
+        })
       });
 
       if (res) {
         setOrders(
           orders.map((o) =>
             o.id === editingOrder.id
-              ? { ...o, status: newStatus as any, updatedAt: new Date().toISOString() }
+              ? {
+                  ...o,
+                  status: newStatus as Order["status"],
+                  paymentStatus: newPaymentStatus,
+                  updatedAt: new Date().toISOString(),
+                }
               : o
           )
         );
@@ -256,6 +265,7 @@ export default function OrdersManagementPage() {
   const openEditDialog = (order: Order) => {
     setEditingOrder(order);
     setNewStatus(order.status);
+    setNewPaymentStatus(order.paymentStatus);
   };
 
   return (
@@ -438,7 +448,8 @@ export default function OrdersManagementPage() {
                   </TableRow>
                 ) : (
                   filteredOrders.map((order) => {
-                    const StatusIcon = statusConfig[order.status].icon;
+                    const currentStatusConfig = statusConfig[order.status] || statusConfig.pending;
+                    const StatusIcon = currentStatusConfig.icon;
 
                     return (
                       <TableRow key={order.id}>
@@ -482,10 +493,10 @@ export default function OrdersManagementPage() {
                         <TableCell>
                           <Badge
                             variant="outline"
-                            className={`${statusConfig[order.status].color} text-white`}
+                            className={`${(statusConfig[order.status] || statusConfig.pending).color} text-white`}
                           >
                             <StatusIcon className="h-3 w-3 mr-1" />
-                            {statusConfig[order.status].label}
+                            {(statusConfig[order.status] || statusConfig.pending).label}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm">
@@ -547,6 +558,23 @@ export default function OrdersManagementPage() {
                   <SelectItem value="shipped">Shipped</SelectItem>
                   <SelectItem value="delivered">Delivered</SelectItem>
                   <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-payment-status">Payment Status</Label>
+              <Select
+                value={newPaymentStatus}
+                onValueChange={(value: Order["paymentStatus"]) => setNewPaymentStatus(value)}
+              >
+                <SelectTrigger id="new-payment-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
+                  <SelectItem value="refunded">Refunded</SelectItem>
                 </SelectContent>
               </Select>
             </div>

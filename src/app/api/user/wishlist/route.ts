@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
 import { Product } from "@/models/product";
+import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
     handleRouteError,
     UnauthorizedError,
@@ -21,14 +22,14 @@ export async function GET(req: Request) {
             throw new UnauthorizedError("Please login to view wishlist");
         }
 
-        const userId = (session.user as any).id;
+        const userId = (session.user as { id?: string }).id;
 
         // DB connection
         await connectDB();
 
         // If it's a static admin, they don't have wishlist in DB
         if (userId === "admin") {
-            return Response.json({ wishlist: [] }, { status: 200 });
+            return ApiResponse.success({ wishlist: [] });
         }
 
         // Fetch user with populated wishlist
@@ -40,10 +41,10 @@ export async function GET(req: Request) {
 
             if (!user) {
                 // Return empty wishlist instead of error to avoid toast on every page load
-                return Response.json({ success: true, data: [] }, { status: 200 });
+                return ApiResponse.success({ wishlist: [] });
             }
 
-            return Response.json({ wishlist: user.wishlist || [] }, { status: 200 });
+            return ApiResponse.success({ wishlist: user.wishlist || [] });
         } catch (dbError) {
             throw new DatabaseError("Failed to fetch wishlist", { originalError: dbError });
         }
@@ -105,10 +106,7 @@ export async function POST(req: Request) {
             throw new DatabaseError("Failed to add to wishlist", { originalError: dbError });
         }
 
-        return Response.json(
-            { message: "Added to wishlist", productId },
-            { status: 200 }
-        );
+        return ApiResponse.success({ productId }, "Added to wishlist");
     } catch (error) {
         return handleRouteError(error, "POST /api/user/wishlist");
     }
@@ -162,10 +160,7 @@ export async function DELETE(req: Request) {
             throw new DatabaseError("Failed to remove from wishlist", { originalError: dbError });
         }
 
-        return Response.json(
-            { message: "Removed from wishlist" },
-            { status: 200 }
-        );
+        return ApiResponse.success({ productId }, "Removed from wishlist");
     } catch (error) {
         return handleRouteError(error, "DELETE /api/user/wishlist");
     }

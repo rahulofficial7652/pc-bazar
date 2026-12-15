@@ -1,6 +1,8 @@
 "use server";
 
 import { v2 as cloudinary, UploadApiResponse, UploadApiErrorResponse } from 'cloudinary';
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 cloudinary.config({
   cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -8,10 +10,34 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+]);
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+
 export async function uploadImage(formData: FormData) {
-  const file = formData.get('image') as File;
-  
-  if (!file) throw new Error("No file uploaded");
+  const session = await getServerSession(authOptions);
+  if (!session?.user || (session.user as { role?: string }).role !== "ADMIN") {
+    throw new Error("Unauthorized: Admin access required");
+  }
+
+  const file = formData.get('image');
+
+  if (!file || !(file instanceof Blob)) {
+    throw new Error("No file uploaded");
+  }
+
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type)) {
+    throw new Error("Invalid file type. Only JPEG, PNG, WebP, and AVIF images are allowed.");
+  }
+
+  if (file.size <= 0 || file.size > MAX_IMAGE_SIZE_BYTES) {
+    throw new Error("File size must be between 1 byte and 5MB.");
+  }
 
   // File ko buffer mein convert karna
   const arrayBuffer = await file.arrayBuffer();

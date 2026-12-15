@@ -12,7 +12,7 @@ const orderSchema = new Schema({
     totalAmount: { type: Number, required: true },
     status: {
         type: String,
-        enum: ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"],
+        enum: ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"],
         default: "PENDING"
     },
     shippingAddress: {
@@ -24,8 +24,17 @@ const orderSchema = new Schema({
         phone: { type: String, required: true },
     },
     paymentMethod: { type: String, default: "COD" }, // Simplified
+    paymentStatus: {
+        type: String,
+        enum: ["pending", "paid", "failed", "refunded"],
+        default: "pending"
+    },
     isPaid: { type: Boolean, default: false },
     paidAt: { type: Date },
 }, { timestamps: true });
+
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ isPaid: 1, status: 1 });
 
 export const Order = models.Order || model("Order", orderSchema);

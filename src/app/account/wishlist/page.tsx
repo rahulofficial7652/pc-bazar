@@ -56,9 +56,10 @@ export default function WishlistPage() {
 
     const handleRemove = async (productId: string) => {
         try {
-            await apiClient(`/api/user/wishlist?productId=${productId}`, { method: "DELETE" });
-            setWishlistItems(wishlistItems.filter((item) => item.productId !== productId));
-            toast.success("Removed from wishlist");
+            const res = await apiClient(`/api/user/wishlist?productId=${productId}`, { method: "DELETE" });
+            if (res) {
+                setWishlistItems(wishlistItems.filter((item) => item.productId !== productId));
+            }
         } catch (error) {
             toast.error("Failed to remove item");
         }

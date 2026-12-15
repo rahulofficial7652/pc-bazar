@@ -45,6 +45,10 @@ export const authOptions: NextAuthOptions = {
                         return null;
                     }
 
+                    if (!user.isActive) {
+                        return null;
+                    }
+
                     const isPasswordMatch = await bcrypt.compare(credentials.password, user.password);
 
                     if (!isPasswordMatch) {
@@ -88,6 +92,8 @@ export const authOptions: NextAuthOptions = {
                             googleId: profile?.sub || user.id,
                             role: "USER"
                         });
+                    } else if (!existingUser.isActive) {
+                        return false;
                     }
                 } else if (account?.provider === "credentials") {
                     // Ensure credentials users (including static admin) have a DB entry
@@ -96,7 +102,7 @@ export const authOptions: NextAuthOptions = {
                         await User.create({
                             email: user.email,
                             name: user.name || "Admin",
-                            role: (user as any).role || "USER",
+                            role: (user as { role?: string }).role || "USER",
                             password: "EXTERNAL_AUTH_BYPASS" // Placeholder for external/static accounts
                         });
                     }
@@ -108,36 +114,41 @@ export const authOptions: NextAuthOptions = {
                 return false;
             }
         },
-        async jwt({ token, user, account }) {
+        async jwt({ token, user, account, trigger, session }) {
             if (user) {
                 token.id = user.id;
-                token.role = (user as any).role || "USER";
+                token.role = (user as { role?: string }).role || "USER";
             }
-            if (account?.provider === "google" && token.email) {
+            if (trigger === "update" && session?.name) {
+                token.name = session.name;
+            }
+            const email = user?.email || token.email;
+            if ((account?.provider === "google" || account?.provider === "credentials") && email) {
                 try {
                     const { connectDB } = await import("@/lib/db");
                     const User = (await import("@/models/user")).default;
                     await connectDB();
-                    const dbUser = await User.findOne({ email: token.email });
+                    const dbUser = await User.findOne({ email });
                     if (dbUser) {
                         token.id = dbUser._id.toString();
                         token.role = dbUser.role;
                     }
                 } catch (error) {
                     const { logger } = await import("@/lib/utils/logger");
-                    logger.apiError("JWTCallback_Google", error);
+                    logger.apiError("JWTCallback_DBSync", error);
                 }
             }
             return token;
         },
         async session({ session, token }) {
             if (session.user) {
-                (session.user as any).id = token.id;
-                (session.user as any).role = token.role;
+                const sessionUser = session.user as { id?: unknown; role?: unknown };
+                sessionUser.id = token.id;
+                sessionUser.role = token.role;
             }
             return session;
         },
     },
     secret: process.env.NEXTAUTH_SECRET,
-    debug: true,
+    debug: process.env.NODE_ENV === "development",
 };

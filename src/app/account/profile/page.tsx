@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
+import { apiClient } from "@/lib/frontend/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,21 +14,84 @@ import { Loader2, User, Mail, Phone, Calendar } from "lucide-react";
 export default function ProfilePage() {
     const { data: session, update } = useSession();
     const [loading, setLoading] = useState(false);
+    const [memberSince, setMemberSince] = useState<string>("");
+    const [savedPhone, setSavedPhone] = useState<string>("");
     const [formData, setFormData] = useState({
-        name: session?.user?.name || "",
-        email: session?.user?.email || "",
+        name: "",
+        email: "",
         phone: "",
     });
+
+    useEffect(() => {
+        if (!session?.user?.email) return;
+        let cancelled = false;
+
+        const syncProfile = async () => {
+            const profile = await apiClient<{
+                name?: string;
+                email?: string;
+                phone?: string;
+                createdAt?: string;
+            }>("/api/v1/user/profile");
+
+            if (cancelled) return;
+
+            if (profile) {
+                setSavedPhone(profile.phone || "");
+                setFormData({
+                    name: profile.name || session.user?.name || "",
+                    email: profile.email || session.user?.email || "",
+                    phone: profile.phone || "",
+                });
+                if (profile.createdAt) {
+                    setMemberSince(new Date(profile.createdAt).toLocaleDateString());
+                }
+            } else {
+                setFormData((prev) => ({
+                    ...prev,
+                    name: session.user?.name || prev.name,
+                    email: session.user?.email || prev.email,
+                }));
+            }
+        };
+
+        syncProfile();
+        return () => {
+            cancelled = true;
+        };
+    }, [session?.user]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
 
-        // Simulate API call
-        setTimeout(() => {
-            toast.success("Profile updated successfully!");
+        try {
+            const res = await apiClient<{
+                name?: string;
+                email?: string;
+                phone?: string;
+            }>("/api/v1/user/profile", {
+                method: "PATCH",
+                body: JSON.stringify({
+                    name: formData.name,
+                    phone: formData.phone,
+                }),
+            });
+
+            if (res) {
+                setSavedPhone(res.phone || "");
+                setFormData({
+                    name: res.name || "",
+                    email: res.email || session?.user?.email || "",
+                    phone: res.phone || "",
+                });
+                await update({ name: res.name });
+            }
+        } catch {
+            toast.error("Failed to update profile");
+        } finally {
             setLoading(false);
-        }, 1000);
+        }
     };
 
     const getInitials = (name: string) => {
@@ -141,7 +205,7 @@ export default function ProfilePage() {
                                 <div className="relative">
                                     <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     <Input
-                                        value={new Date().toLocaleDateString()}
+                                        value={memberSince || new Date().toLocaleDateString()}
                                         className="pl-9"
                                         disabled
                                     />
@@ -157,7 +221,7 @@ export default function ProfilePage() {
                                     setFormData({
                                         name: session?.user?.name || "",
                                         email: session?.user?.email || "",
-                                        phone: "",
+                                        phone: savedPhone,
                                     })
                                 }
                             >

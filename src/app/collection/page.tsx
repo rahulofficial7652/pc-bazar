@@ -197,31 +197,16 @@ export default function ProductsPageUI() {
       setLoading(true);
 
       try {
-        // Fetch all categories
-        const categoriesResponse = await apiClient<any>("/api/v1/categories");
+        const collectionsData = await apiClient<Array<Category & { products?: Product[] }>>(
+          "/api/v1/collections"
+        );
 
-        // Handle both wrapped and unwrapped responses
-        const categoriesData = categoriesResponse?.data || categoriesResponse;
-
-        if (categoriesData && Array.isArray(categoriesData)) {
-          setCategories(categoriesData);
-
-          // Fetch products for each category
-          const productsPromises = categoriesData.map(async (category: Category) => {
-            const productsData = await apiClient<any>(
-              `/api/v1/products?category=${category._id}&limit=4`
-            );
-            return {
-              categoryId: category._id,
-              products: productsData?.products || [],
-            };
-          });
-
-          const productsResults = await Promise.all(productsPromises);
+        if (Array.isArray(collectionsData)) {
+          setCategories(collectionsData);
 
           const productsMap: Record<string, Product[]> = {};
-          productsResults.forEach((result) => {
-            productsMap[result.categoryId] = result.products;
+          collectionsData.forEach((collection) => {
+            productsMap[collection._id] = collection.products || [];
           });
 
           setProductsByCategory(productsMap);

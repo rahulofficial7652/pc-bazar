@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
+import mongoose from "mongoose";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Product } from "@/models/product";
@@ -7,10 +8,35 @@ import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
   handleRouteError,
   ForbiddenError,
+  UnauthorizedError,
   ResourceNotFoundError,
   DatabaseError,
   ValidationError,
 } from "@/lib/errors";
+
+const ALLOWED_PRODUCT_UPDATE_FIELDS = [
+  "name",
+  "slug",
+  "description",
+  "price",
+  "discountPrice",
+  "stock",
+  "category",
+  "brand",
+  "images",
+  "specs",
+  "highlights",
+  "features",
+  "warranty",
+  "returnPolicy",
+  "shippingInfo",
+  "manufacturerDetails",
+  "metaTitle",
+  "metaDescription",
+  "tags",
+  "isActive",
+  "isFeatured",
+] as const;
 
 interface RouteParams {
   params: Promise<{
@@ -58,33 +84,57 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     await connectDB();
     const { id } = await params;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new ValidationError("Invalid product ID");
+    }
+
     // Auth check - Admin only
     const session = await getServerSession(authOptions);
-    // @ts-ignore
-    if (!session || session.user?.role !== "ADMIN") {
+    if (!session?.user) {
+      throw new UnauthorizedError("Authentication required");
+    }
+    if ((session.user as { role?: string }).role !== "ADMIN") {
       throw new ForbiddenError("Admin access required to update products");
     }
 
     // Parse input
     const body = await req.json();
 
-    // Sanitize and Validate Price Logic if present in body
+    const existingProduct = await Product.findById(id);
+    if (!existingProduct) {
+      throw new ResourceNotFoundError("Product");
+    }
+
+    const updateData: Record<string, unknown> = {};
+    for (const field of ALLOWED_PRODUCT_UPDATE_FIELDS) {
+      if (body[field] !== undefined) {
+        updateData[field] = body[field];
+      }
+    }
+
+    // Sanitize and enforce discountPrice < price using existing values when partial
     if (body.price !== undefined || body.discountPrice !== undefined) {
-      // Fetch current product to safely handle partial updates if needed, 
-      // but for simplicity and robustness, we expect the frontend to send the full object or we re-validate what's sent.
-      // Assuming the frontend sends the values it wants to update.
+      let finalPrice =
+        body.price !== undefined ? Number(body.price) : existingProduct.price;
+      let finalDiscountPrice =
+        body.discountPrice !== undefined
+          ? body.discountPrice === null || body.discountPrice === ""
+            ? null
+            : Number(body.discountPrice)
+          : existingProduct.discountPrice ?? null;
 
-      let finalPrice = body.price !== undefined ? Number(body.price) : undefined;
-      let finalDiscountPrice = body.discountPrice !== undefined ? (body.discountPrice ? Number(body.discountPrice) : null) : undefined;
+      if (Number.isNaN(finalPrice) || finalPrice < 0) {
+        throw new ValidationError("Price must be a valid non-negative number");
+      }
+      if (
+        finalDiscountPrice !== null &&
+        (Number.isNaN(finalDiscountPrice) || finalDiscountPrice < 0)
+      ) {
+        throw new ValidationError("Discount Price must be a valid non-negative number");
+      }
 
-      // Ensure we have valid numbers if they are being updated
-      if (finalPrice !== undefined && isNaN(finalPrice)) throw new ValidationError("Price must be a valid number");
-      if (finalDiscountPrice !== undefined && finalDiscountPrice !== null && isNaN(finalDiscountPrice)) throw new ValidationError("Discount Price must be a valid number");
-
-      // Logic: If both are provided, check relationship
-      if (finalPrice !== undefined && finalDiscountPrice !== undefined && finalDiscountPrice !== null) {
+      if (finalDiscountPrice !== null) {
         if (finalDiscountPrice > finalPrice) {
-          // Swap if Discount Price > Price (Assuming user error or specific requirement to always show higher as MRP)
           const temp = finalPrice;
           finalPrice = finalDiscountPrice;
           finalDiscountPrice = temp;
@@ -92,16 +142,14 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
           finalDiscountPrice = null;
         }
       }
-      // NOTE: If only one is provided, we might risk inconsistency without fetching the existing product first. 
-      // However, for a robust update, we'll apply value updates to the body.
 
-      if (finalPrice !== undefined) body.price = finalPrice;
-      if (finalDiscountPrice !== undefined) body.discountPrice = finalDiscountPrice;
+      updateData.price = finalPrice;
+      updateData.discountPrice = finalDiscountPrice;
     }
 
     // Update product with error handling
     try {
-      const updatedProduct = await Product.findByIdAndUpdate(id, body, {
+      const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
         new: true,
         runValidators: true,
       });
@@ -128,10 +176,16 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     await connectDB();
     const { id } = await params;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new ValidationError("Invalid product ID");
+    }
+
     // Auth check - Admin only
     const session = await getServerSession(authOptions);
-    // @ts-ignore
-    if (!session || session.user?.role !== "ADMIN") {
+    if (!session?.user) {
+      throw new UnauthorizedError("Authentication required");
+    }
+    if ((session.user as { role?: string }).role !== "ADMIN") {
       throw new ForbiddenError("Admin access required to delete products");
     }
 

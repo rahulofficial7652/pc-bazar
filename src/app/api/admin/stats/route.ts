@@ -16,8 +16,7 @@ export async function GET(req: Request) {
     try {
         // Auth check - Admin only
         const session = await getServerSession(authOptions);
-        // @ts-ignore
-        if (!session || session.user?.role !== "ADMIN") {
+        if (!session || (session.user as { role?: string })?.role !== "ADMIN") {
             throw new ForbiddenError("Admin access required");
         }
 
@@ -25,90 +24,139 @@ export async function GET(req: Request) {
         await connectDB();
 
         try {
-            // 1. Products Stats
-            const totalProducts = await Product.countDocuments();
-            const activeProducts = await Product.countDocuments({ isActive: true });
-
-            // Aggregation for inventory value
-            const inventoryStats = await Product.aggregate([
-                {
-                    $group: {
-                        _id: null,
-                        totalValue: { $sum: { $multiply: ["$price", "$stock"] } },
-                        outOfStock: { $sum: { $cond: [{ $eq: ["$stock", 0] }, 1, 0] } },
-                        lowStock: {
-                            $sum: {
-                                $cond: [
-                                    { $and: [{ $gt: ["$stock", 0] }, { $lt: ["$stock", 10] }] },
-                                    1,
-                                    0,
-                                ],
+            const [productAgg, orderAgg, userAgg, totalCategories] = await Promise.all([
+                Product.aggregate([
+                    {
+                        $facet: {
+                            summary: [
+                                {
+                                    $group: {
+                                        _id: null,
+                                        total: { $sum: 1 },
+                                        active: {
+                                            $sum: { $cond: [{ $eq: ["$isActive", true] }, 1, 0] },
+                                        },
+                                        totalValue: {
+                                            $sum: { $multiply: ["$price", "$stock"] },
+                                        },
+                                        outOfStock: {
+                                            $sum: { $cond: [{ $eq: ["$stock", 0] }, 1, 0] },
+                                        },
+                                        lowStock: {
+                                            $sum: {
+                                                $cond: [
+                                                    {
+                                                        $and: [
+                                                            { $gt: ["$stock", 0] },
+                                                            { $lt: ["$stock", 10] },
+                                                        ],
+                                                    },
+                                                    1,
+                                                    0,
+                                                ],
+                                            },
+                                        },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                ]),
+                Order.aggregate([
+                    {
+                        $facet: {
+                            summary: [
+                                {
+                                    $group: {
+                                        _id: null,
+                                        total: { $sum: 1 },
+                                        pending: {
+                                            $sum: { $cond: [{ $eq: ["$status", "PENDING"] }, 1, 0] },
+                                        },
+                                        shipped: {
+                                            $sum: { $cond: [{ $eq: ["$status", "SHIPPED"] }, 1, 0] },
+                                        },
+                                        delivered: {
+                                            $sum: { $cond: [{ $eq: ["$status", "DELIVERED"] }, 1, 0] },
+                                        },
+                                    },
+                                },
+                            ],
+                            revenue: [
+                                { $match: { isPaid: true } },
+                                {
+                                    $group: {
+                                        _id: null,
+                                        totalRevenue: { $sum: "$totalAmount" },
+                                    },
+                                },
+                            ],
+                            pendingRevenue: [
+                                { $match: { isPaid: false, status: { $ne: "CANCELLED" } } },
+                                {
+                                    $group: {
+                                        _id: null,
+                                        totalRevenue: { $sum: "$totalAmount" },
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                ]),
+                User.aggregate([
+                    {
+                        $group: {
+                            _id: null,
+                            total: { $sum: 1 },
+                            active: {
+                                $sum: { $cond: [{ $eq: ["$isActive", true] }, 1, 0] },
                             },
                         },
                     },
-                },
-            ]);
-            const invData = inventoryStats[0] || { totalValue: 0, outOfStock: 0, lowStock: 0 };
-
-            // 2. Users Stats
-            const totalUsers = await User.countDocuments();
-            const activeUsers = await User.countDocuments({ isActive: true });
-
-            // 3. Orders Stats
-            const totalOrders = await Order.countDocuments();
-            const pendingOrders = await Order.countDocuments({ status: "PENDING" });
-            const shippedOrders = await Order.countDocuments({ status: "SHIPPED" });
-            const deliveredOrders = await Order.countDocuments({ status: "DELIVERED" });
-
-            // Revenue Aggregation
-            const revenueStats = await Order.aggregate([
-                { $match: { isPaid: true } },
-                {
-                    $group: {
-                        _id: null,
-                        totalRevenue: { $sum: "$totalAmount" },
-                    },
-                },
+                ]),
+                Category.countDocuments(),
             ]);
 
-            const pendingRevenueStats = await Order.aggregate([
-                { $match: { isPaid: false, status: { $ne: "CANCELLED" } } },
-                {
-                    $group: {
-                        _id: null,
-                        totalRevenue: { $sum: "$totalAmount" },
-                    },
-                },
-            ]);
-
-            // 4. Categories
-            const totalCategories = await Category.countDocuments();
+            const productSummary = productAgg[0]?.summary?.[0] || {
+                total: 0,
+                active: 0,
+                totalValue: 0,
+                outOfStock: 0,
+                lowStock: 0,
+            };
+            const orderSummary = orderAgg[0]?.summary?.[0] || {
+                total: 0,
+                pending: 0,
+                shipped: 0,
+                delivered: 0,
+            };
+            const userSummary = userAgg[0] || { total: 0, active: 0 };
 
             return ApiResponse.success({
                 products: {
-                    total: totalProducts,
-                    active: activeProducts,
-                    inactive: totalProducts - activeProducts,
-                    outOfStock: invData.outOfStock,
-                    lowStock: invData.lowStock,
+                    total: productSummary.total,
+                    active: productSummary.active,
+                    inactive: productSummary.total - productSummary.active,
+                    outOfStock: productSummary.outOfStock,
+                    lowStock: productSummary.lowStock,
                 },
                 categories: {
                     total: totalCategories,
                 },
                 inventory: {
-                    totalValue: invData.totalValue,
+                    totalValue: productSummary.totalValue,
                 },
                 users: {
-                    total: totalUsers,
-                    active: activeUsers,
+                    total: userSummary.total,
+                    active: userSummary.active,
                 },
                 orders: {
-                    total: totalOrders,
-                    pending: pendingOrders,
-                    shipped: shippedOrders,
-                    delivered: deliveredOrders,
-                    revenue: revenueStats[0]?.totalRevenue || 0,
-                    pendingRevenue: pendingRevenueStats[0]?.totalRevenue || 0,
+                    total: orderSummary.total,
+                    pending: orderSummary.pending,
+                    shipped: orderSummary.shipped,
+                    delivered: orderSummary.delivered,
+                    revenue: orderAgg[0]?.revenue?.[0]?.totalRevenue || 0,
+                    pendingRevenue: orderAgg[0]?.pendingRevenue?.[0]?.totalRevenue || 0,
                 },
             });
         } catch (dbError) {

@@ -7,4 +7,6 @@ const categorySchema = new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 
+categorySchema.index({ isActive: 1, createdAt: -1 });
+
 export const Category = models.Category || model("Category", categorySchema);

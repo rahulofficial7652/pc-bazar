@@ -27,5 +27,8 @@ const userSchema = new Schema({
   }]
 }, { timestamps: true });
 
+userSchema.index({ isActive: 1 });
+userSchema.index({ googleId: 1 }, { sparse: true });
+
 const User = models.User || model("User", userSchema);
 export default User;

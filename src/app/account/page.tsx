@@ -43,31 +43,24 @@ export default function AccountDashboard() {
 
             setLoading(true);
             try {
-                // Fetch orders
-                const ordersRes = await apiClient<any>("/api/orders?limit=1");
+                const [ordersRes, wishlistRes, addressesRes] = await Promise.all([
+                    apiClient<{ orders: any[] }>("/api/orders"),
+                    apiClient<{ wishlist: any[] }>("/api/user/wishlist"),
+                    apiClient<{ addresses: any[] }>("/api/user/addresses"),
+                ]);
+
                 const ordersData = ordersRes?.orders || [];
-
-                // Fetch wishlist
-                const wishlistRes = await apiClient<any>("/api/user/wishlist");
                 const wishlistData = wishlistRes?.wishlist || [];
-
-                // Fetch addresses
-                const addressesRes = await apiClient<any>("/api/user/addresses");
                 const addressesData = addressesRes?.addresses || [];
 
                 setStats({
-                    orders: ordersRes?.totalOrders || ordersData.length,
+                    orders: ordersData.length,
                     wishlist: wishlistData.length,
                     addresses: addressesData.length
                 });
 
-                // Re-fetch orders fully to get count correctly
-                const allOrdersRes = await apiClient<any>("/api/orders");
-                if (allOrdersRes?.orders) {
-                    setStats(prev => ({ ...prev, orders: allOrdersRes.orders.length }));
-                    if (allOrdersRes.orders.length > 0) {
-                        setRecentOrder(allOrdersRes.orders[0]);
-                    }
+                if (ordersData.length > 0) {
+                    setRecentOrder(ordersData[0]);
                 }
 
             } catch (error) {

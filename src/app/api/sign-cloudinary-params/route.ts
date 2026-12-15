@@ -1,8 +1,24 @@
 import { v2 as cloudinary } from "cloudinary";
-import { handleRouteError, ValidationError, InternalServerError } from "@/lib/errors";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import {
+  handleRouteError,
+  ValidationError,
+  InternalServerError,
+  UnauthorizedError,
+  ForbiddenError,
+} from "@/lib/errors";
 
 export async function POST(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      throw new UnauthorizedError("Authentication required");
+    }
+    if ((session.user as { role?: string }).role !== "ADMIN") {
+      throw new ForbiddenError("Admin access required");
+    }
+
     // Parse input
     const body = await request.json();
     const { paramsToSign } = body;

@@ -78,7 +78,7 @@ export default function AdminProductsPage() {
     setLoading(true);
 
     // Fetch products
-    const productsRes = await apiClient<any>("/api/v1/products?limit=1000");
+    const productsRes = await apiClient<any>("/api/v1/products?limit=100");
     if (productsRes?.products) {
       setProducts(productsRes.products);
       setFilteredProducts(productsRes.products);
@@ -183,13 +183,15 @@ export default function AdminProductsPage() {
       return;
     }
 
-    for (const id of selectedProducts) {
-      await apiClient(`/api/v1/products/${id}`, { method: "DELETE" });
-    }
+    const res = await apiClient("/api/v1/products/bulk", {
+      method: "POST",
+      body: JSON.stringify({ ids: selectedProducts, action: "delete" }),
+    });
 
-    toast.success(`${selectedProducts.length} products deleted`);
-    setSelectedProducts([]);
-    fetchData();
+    if (res) {
+      setSelectedProducts([]);
+      fetchData();
+    }
   };
 
   const handleBulkStatusChange = async (active: boolean) => {
@@ -198,16 +200,18 @@ export default function AdminProductsPage() {
       return;
     }
 
-    for (const id of selectedProducts) {
-      await apiClient(`/api/v1/products/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ isActive: active }),
-      });
-    }
+    const res = await apiClient("/api/v1/products/bulk", {
+      method: "POST",
+      body: JSON.stringify({
+        ids: selectedProducts,
+        action: active ? "activate" : "deactivate",
+      }),
+    });
 
-    toast.success(`${selectedProducts.length} products ${active ? 'activated' : 'deactivated'}`);
-    setSelectedProducts([]);
-    fetchData();
+    if (res) {
+      setSelectedProducts([]);
+      fetchData();
+    }
   };
 
   const toggleProductSelection = (id: string) => {

@@ -7,7 +7,6 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Loader2, Trash2, ShoppingCart, Minus, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Input } from "@/components/ui/input";
 
 export default function CartPage() {
     const { cart, loading, updateQuantity, removeFromCart, subtotal, totalItems } = useCart();
@@ -145,9 +144,11 @@ export default function CartPage() {
                             </div>
                         </CardContent>
                         <CardFooter>
-                            <Button className="w-full" size="lg">
-                                Proceed to Checkout
-                            </Button>
+                            <Link href="/checkout" className="w-full">
+                                <Button className="w-full" size="lg">
+                                    Proceed to Checkout
+                                </Button>
+                            </Link>
                         </CardFooter>
                     </Card>
                 </div>

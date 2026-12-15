@@ -118,8 +118,8 @@ export default function UsersManagementPage() {
     const fetchUsers = async () => {
         setLoading(true);
         try {
-            const data = await apiClient<User[]>("/api/admin/users");
-            if (data) setUsers(data);
+            const data = await apiClient<{ users: User[] } | User[]>("/api/admin/users");
+            if (data) setUsers(Array.isArray(data) ? data : data.users || []);
         } catch (error) {
             toast.error("Failed to fetch users");
         } finally {
@@ -208,7 +208,7 @@ export default function UsersManagementPage() {
                             {stats.active}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            {Math.round((stats.active / stats.total) * 100)}% of total
+                            {stats.total > 0 ? Math.round((stats.active / stats.total) * 100) : 0}% of total
                         </p>
                     </CardContent>
                 </Card>

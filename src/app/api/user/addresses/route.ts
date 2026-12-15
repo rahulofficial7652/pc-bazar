@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
 import mongoose from "mongoose";
+import { ApiResponse } from "@/lib/utils/apiResponse";
 import {
     handleRouteError,
     UnauthorizedError,
@@ -20,14 +21,14 @@ export async function GET(req: Request) {
             throw new UnauthorizedError("Please login to view addresses");
         }
 
-        const userId = (session.user as any).id;
+        const userId = (session.user as { id?: string }).id;
 
         // DB connection
         await connectDB();
 
         // If it's a static admin, they don't have addresses in DB
         if (userId === "admin") {
-            return Response.json({ addresses: [] }, { status: 200 });
+            return ApiResponse.success({ addresses: [] });
         }
 
         // Fetch user
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
             throw new ResourceNotFoundError("User");
         }
 
-        return Response.json({ addresses: user.addresses || [] }, { status: 200 });
+        return ApiResponse.success({ addresses: user.addresses || [] });
     } catch (error) {
         return handleRouteError(error, "GET /api/user/addresses");
     }
@@ -111,9 +112,10 @@ export async function POST(req: Request) {
             throw new DatabaseError("Failed to save address", { originalError: dbError });
         }
 
-        return Response.json(
-            { message: "Address added successfully", address: newAddress },
-            { status: 201 }
+        return ApiResponse.success(
+            { address: newAddress },
+            "Address added successfully",
+            201
         );
     } catch (error) {
         return handleRouteError(error, "POST /api/user/addresses");
@@ -184,9 +186,9 @@ export async function PUT(req: Request) {
             throw new DatabaseError("Failed to update address", { originalError: dbError });
         }
 
-        return Response.json(
-            { message: "Address updated successfully", addresses: user.addresses },
-            { status: 200 }
+        return ApiResponse.success(
+            { addresses: user.addresses },
+            "Address updated successfully"
         );
     } catch (error) {
         return handleRouteError(error, "PUT /api/user/addresses");
@@ -241,10 +243,7 @@ export async function DELETE(req: Request) {
             throw new DatabaseError("Failed to delete address", { originalError: dbError });
         }
 
-        return Response.json(
-            { message: "Address deleted successfully" },
-            { status: 200 }
-        );
+        return ApiResponse.success({ id }, "Address deleted successfully");
     } catch (error) {
         return handleRouteError(error, "DELETE /api/user/addresses");
     }

@@ -1,9 +1,10 @@
+"use client";
 
-import { useState, useEffect } from 'react';
-import { apiClient } from '@/lib/frontend/api-client';
-import { toast } from 'sonner';
-import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { apiClient } from "@/lib/frontend/api-client";
+import { toast } from "sonner";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 export interface CartItem {
     product: {
@@ -16,50 +17,85 @@ export interface CartItem {
         stock: number;
     };
     quantity: number;
-    _id: string; // The item ID in the array, usually created by mongoose subdocument
+    _id: string;
 }
 
-export function useCart() {
+interface CartContextValue {
+    cart: CartItem[];
+    loading: boolean;
+    addToCart: (productId: string, quantity?: number) => Promise<void>;
+    updateQuantity: (productId: string, quantity: number) => Promise<void>;
+    removeFromCart: (productId: string) => Promise<void>;
+    totalItems: number;
+    subtotal: number;
+    refreshCart: () => Promise<void>;
+}
+
+const CartContext = createContext<CartContextValue | undefined>(undefined);
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
     const { data: session } = useSession();
-    const [cart, setCart] = useState<CartItem[]>([]);
-    const [loading, setLoading] = useState(false);
+    const userEmail = session?.user?.email;
+    const [cartState, setCart] = useState<CartItem[]>([]);
+    const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
     const router = useRouter();
 
-    const fetchCart = async () => {
-        if (!session) return;
-        setLoading(true);
+    const cart = useMemo(() => (userEmail ? cartState : []), [userEmail, cartState]);
+    const loading = Boolean(userEmail && loadedEmail !== userEmail) || refreshing;
+
+    const fetchCart = useCallback(async () => {
+        if (!userEmail) return;
+        setRefreshing(true);
         try {
-            const data = await apiClient<CartItem[]>('/api/v1/user/cart');
+            const data = await apiClient<CartItem[]>("/api/v1/user/cart");
             if (data) {
                 setCart(data);
             }
         } catch (error) {
             console.error("Failed to fetch cart", error);
         } finally {
-            setLoading(false);
+            setLoadedEmail(userEmail);
+            setRefreshing(false);
         }
-    };
+    }, [userEmail]);
 
     useEffect(() => {
-        if (session) {
-            fetchCart();
-        } else {
-            setCart([]);
-        }
-    }, [session]);
+        if (!userEmail) return;
+        let cancelled = false;
 
-    const addToCart = async (productId: string, quantity: number = 1) => {
-        if (!session) {
+        apiClient<CartItem[]>("/api/v1/user/cart")
+            .then((data) => {
+                if (!cancelled && data) {
+                    setCart(data);
+                }
+            })
+            .catch((error) => {
+                console.error("Failed to fetch cart", error);
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoadedEmail(userEmail);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [userEmail]);
+
+    const addToCart = useCallback(async (productId: string, quantity: number = 1) => {
+        if (!userEmail) {
             toast.error("Please login to add to cart");
-            router.push('/login'); // Redirect to login
+            router.push("/login");
             return;
         }
 
         const toastId = toast.loading("Adding to cart...");
         try {
-            const res = await apiClient<CartItem[]>('/api/v1/user/cart', {
-                method: 'POST',
-                body: JSON.stringify({ productId, quantity })
+            const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
+                method: "POST",
+                body: JSON.stringify({ productId, quantity }),
             });
 
             if (res) {
@@ -68,52 +104,20 @@ export function useCart() {
             } else {
                 toast.dismiss(toastId);
             }
-        } catch (error) {
+        } catch {
             toast.error("Failed to add to cart", { id: toastId });
         }
-    };
+    }, [userEmail, router]);
 
-    const updateQuantity = async (productId: string, quantity: number) => {
-        if (!session) return;
-
-        // Optimistic update
-        const oldCart = [...cart];
-        setCart(cart.map(item =>
-            item.product._id === productId ? { ...item, quantity } : item
-        ));
-
-        try {
-            // Check if removal
-            if (quantity < 1) {
-                await removeFromCart(productId); // Logic handled there
-                return;
-            }
-
-            const res = await apiClient<CartItem[]>('/api/v1/user/cart', {
-                method: 'PUT',
-                body: JSON.stringify({ productId, quantity })
-            });
-
-            if (res) {
-                setCart(res);
-            } else {
-                setCart(oldCart); // Revert
-            }
-        } catch (error) {
-            setCart(oldCart); // Revert
-            toast.error("Failed to update quantity");
-        }
-    };
-
-    const removeFromCart = async (productId: string) => {
-        if (!session) return;
+    const removeFromCart = useCallback(async (productId: string) => {
+        if (!userEmail) return;
 
         const oldCart = [...cart];
-        setCart(cart.filter(item => item.product._id !== productId));
+        setCart(cart.filter((item) => item.product._id !== productId));
 
         try {
             const res = await apiClient<CartItem[]>(`/api/v1/user/cart?productId=${productId}`, {
-                method: 'DELETE'
+                method: "DELETE",
             });
 
             if (res) {
@@ -122,19 +126,51 @@ export function useCart() {
             } else {
                 setCart(oldCart);
             }
-        } catch (error) {
+        } catch {
             setCart(oldCart);
             toast.error("Failed to remove item");
         }
-    };
+    }, [userEmail, cart]);
+
+    const updateQuantity = useCallback(async (productId: string, quantity: number) => {
+        if (!userEmail) return;
+
+        if (quantity < 1) {
+            await removeFromCart(productId);
+            return;
+        }
+
+        const oldCart = [...cart];
+        setCart(
+            cart.map((item) =>
+                item.product._id === productId ? { ...item, quantity } : item
+            )
+        );
+
+        try {
+            const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
+                method: "PUT",
+                body: JSON.stringify({ productId, quantity }),
+            });
+
+            if (res) {
+                setCart(res);
+            } else {
+                setCart(oldCart);
+            }
+        } catch {
+            setCart(oldCart);
+            toast.error("Failed to update quantity");
+        }
+    }, [userEmail, cart, removeFromCart]);
 
     const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
     const subtotal = cart.reduce((acc, item) => {
         const price = item.product.discountPrice || item.product.price;
-        return acc + (price * item.quantity);
+        return acc + price * item.quantity;
     }, 0);
 
-    return {
+    const value: CartContextValue = {
         cart,
         loading,
         addToCart,
@@ -142,6 +178,16 @@ export function useCart() {
         removeFromCart,
         totalItems,
         subtotal,
-        refreshCart: fetchCart
+        refreshCart: fetchCart,
     };
+
+    return React.createElement(CartContext.Provider, { value }, children);
+}
+
+export function useCart() {
+    const context = useContext(CartContext);
+    if (!context) {
+        throw new Error("useCart must be used within a CartProvider");
+    }
+    return context;
 }
