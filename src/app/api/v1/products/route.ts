@@ -162,9 +162,19 @@ export async function GET(req: NextRequest) {
         const order = searchParams.get("order") === "asc" ? "asc" : "desc";
         const search = searchParams.get("search");
         const isFeatured = searchParams.get("isFeatured");
+        const includeInactive = searchParams.get("includeInactive") === "true";
 
-        // Build query
-        const query: Record<string, unknown> = { isActive: true };
+        // Build query: only admins may include inactive products
+        const query: Record<string, unknown> = {};
+        if (includeInactive) {
+            const session = await getServerSession(authOptions);
+            const isAdmin = session?.user?.role?.toUpperCase() === "ADMIN";
+            if (!isAdmin) {
+                query.isActive = true;
+            }
+        } else {
+            query.isActive = true;
+        }
 
         if (isFeatured === "true") {
             query.isFeatured = true;

@@ -25,7 +25,7 @@ const orderSchema = new Schema({
         pincode: { type: String, required: true },
         country: { type: String, default: "India" },
     },
-    paymentMethod: { type: String, default: "COD" }, // Simplified
+    paymentMethod: { type: String, default: "COD" }, // Manual / Pay on Delivery
     paymentStatus: {
         type: String,
         enum: ["pending", "paid", "failed", "refunded"],
@@ -33,6 +33,7 @@ const orderSchema = new Schema({
     },
     isPaid: { type: Boolean, default: false },
     paidAt: { type: Date },
+    stockDeducted: { type: Boolean, default: false },
 }, { timestamps: true });
 
 orderSchema.index({ user: 1, createdAt: -1 });

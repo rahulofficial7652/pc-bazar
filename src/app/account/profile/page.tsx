@@ -8,6 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { Loader2, User, Mail, Phone, Calendar } from "lucide-react";
 
 export default function ProfilePage() {
@@ -19,6 +28,13 @@ export default function ProfilePage() {
         name: "",
         email: "",
         phone: "",
+    });
+    const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+    const [passwordLoading, setPasswordLoading] = useState(false);
+    const [passwordForm, setPasswordForm] = useState({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
     });
 
     useEffect(() => {
@@ -88,6 +104,40 @@ export default function ProfilePage() {
             }
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handlePasswordSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (passwordForm.newPassword.length < 6) {
+            toast.error("New password must be at least 6 characters long");
+            return;
+        }
+        if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+            toast.error("New passwords do not match");
+            return;
+        }
+
+        setPasswordLoading(true);
+        try {
+            const res = await apiClient<{ updated: boolean }>("/api/v1/user/password", {
+                method: "PATCH",
+                body: JSON.stringify({
+                    currentPassword: passwordForm.currentPassword,
+                    newPassword: passwordForm.newPassword,
+                }),
+            });
+
+            if (res?.updated) {
+                setPasswordForm({
+                    currentPassword: "",
+                    newPassword: "",
+                    confirmPassword: "",
+                });
+                setPasswordDialogOpen(false);
+            }
+        } finally {
+            setPasswordLoading(false);
         }
     };
 
@@ -244,10 +294,16 @@ export default function ProfilePage() {
                         <div>
                             <p className="font-medium">Password</p>
                             <p className="text-sm text-muted-foreground">
-                                Last changed 30 days ago
+                                Update your account password
                             </p>
                         </div>
-                        <Button variant="outline">Change Password</Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setPasswordDialogOpen(true)}
+                        >
+                            Change Password
+                        </Button>
                     </div>
 
                     <div className="flex items-center justify-between pt-4 border-t">
@@ -261,6 +317,82 @@ export default function ProfilePage() {
                     </div>
                 </CardContent>
             </Card>
+
+            <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Change Password</DialogTitle>
+                        <DialogDescription>
+                            Enter your current password and choose a new password.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="current-password">Current Password</Label>
+                            <Input
+                                id="current-password"
+                                type="password"
+                                value={passwordForm.currentPassword}
+                                onChange={(e) =>
+                                    setPasswordForm({
+                                        ...passwordForm,
+                                        currentPassword: e.target.value,
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="new-password">New Password</Label>
+                            <Input
+                                id="new-password"
+                                type="password"
+                                minLength={6}
+                                value={passwordForm.newPassword}
+                                onChange={(e) =>
+                                    setPasswordForm({
+                                        ...passwordForm,
+                                        newPassword: e.target.value,
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="confirm-password">Confirm New Password</Label>
+                            <Input
+                                id="confirm-password"
+                                type="password"
+                                minLength={6}
+                                value={passwordForm.confirmPassword}
+                                onChange={(e) =>
+                                    setPasswordForm({
+                                        ...passwordForm,
+                                        confirmPassword: e.target.value,
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setPasswordDialogOpen(false)}
+                                disabled={passwordLoading}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={passwordLoading}>
+                                {passwordLoading && (
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                )}
+                                Update Password
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

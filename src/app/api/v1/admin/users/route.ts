@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import User from "@/models/user";
+import { Order } from "@/models/order";
 import {
     handleRouteError,
     UnauthorizedError,
@@ -32,51 +33,81 @@ export async function GET(req: Request) {
         await connectDB();
 
         try {
-            const [users, totalUsers] = await Promise.all([
-                User.aggregate([
-                    { $sort: { createdAt: -1 } },
-                    { $skip: skip },
-                    { $limit: limit },
-                    {
-                        $lookup: {
-                            from: "orders",
-                            let: { userId: "$_id" },
-                            pipeline: [
-                                { $match: { $expr: { $eq: ["$user", "$$userId"] } } },
-                                {
-                                    $group: {
-                                        _id: null,
-                                        ordersCount: { $sum: 1 },
-                                        totalSpent: { $sum: "$totalAmount" },
+            const [users, userSummaryAgg, usersWithOrdersIds, orderRevenueAgg] =
+                await Promise.all([
+                    User.aggregate([
+                        { $sort: { createdAt: -1 } },
+                        { $skip: skip },
+                        { $limit: limit },
+                        {
+                            $lookup: {
+                                from: "orders",
+                                let: { userId: "$_id" },
+                                pipeline: [
+                                    { $match: { $expr: { $eq: ["$user", "$$userId"] } } },
+                                    {
+                                        $group: {
+                                            _id: null,
+                                            ordersCount: { $sum: 1 },
+                                            totalSpent: {
+                                                $sum: {
+                                                    $cond: [
+                                                        { $eq: ["$isPaid", true] },
+                                                        "$totalAmount",
+                                                        0,
+                                                    ],
+                                                },
+                                            },
+                                        },
                                     },
+                                ],
+                                as: "orderStats",
+                            },
+                        },
+                        {
+                            $project: {
+                                _id: 1,
+                                name: 1,
+                                email: 1,
+                                role: 1,
+                                isActive: 1,
+                                image: 1,
+                                createdAt: 1,
+                                updatedAt: 1,
+                                wishlistCount: { $size: { $ifNull: ["$wishlist", []] } },
+                                cartCount: { $size: { $ifNull: ["$cart", []] } },
+                                ordersCount: {
+                                    $ifNull: [{ $arrayElemAt: ["$orderStats.ordersCount", 0] }, 0],
                                 },
-                            ],
-                            as: "orderStats",
-                        },
-                    },
-                    {
-                        $project: {
-                            _id: 1,
-                            name: 1,
-                            email: 1,
-                            role: 1,
-                            isActive: 1,
-                            image: 1,
-                            createdAt: 1,
-                            updatedAt: 1,
-                            wishlistCount: { $size: { $ifNull: ["$wishlist", []] } },
-                            cartCount: { $size: { $ifNull: ["$cart", []] } },
-                            ordersCount: {
-                                $ifNull: [{ $arrayElemAt: ["$orderStats.ordersCount", 0] }, 0],
-                            },
-                            totalSpent: {
-                                $ifNull: [{ $arrayElemAt: ["$orderStats.totalSpent", 0] }, 0],
+                                totalSpent: {
+                                    $ifNull: [{ $arrayElemAt: ["$orderStats.totalSpent", 0] }, 0],
+                                },
                             },
                         },
-                    },
-                ]),
-                User.countDocuments(),
-            ]);
+                    ]),
+                    User.aggregate([
+                        {
+                            $group: {
+                                _id: null,
+                                total: { $sum: 1 },
+                                active: {
+                                    $sum: { $cond: [{ $eq: ["$isActive", true] }, 1, 0] },
+                                },
+                                admins: {
+                                    $sum: { $cond: [{ $eq: ["$role", "ADMIN"] }, 1, 0] },
+                                },
+                            },
+                        },
+                    ]),
+                    Order.distinct("user"),
+                    Order.aggregate([
+                        { $match: { isPaid: true } },
+                        { $group: { _id: null, totalRevenue: { $sum: "$totalAmount" } } },
+                    ]),
+                ]);
+
+            const userSummary = userSummaryAgg[0] || { total: 0, active: 0, admins: 0 };
+            const totalUsers = userSummary.total;
 
             const formattedUsers = users.map((u) => ({
                 ...u,
@@ -88,9 +119,16 @@ export async function GET(req: Request) {
                 users: formattedUsers,
                 pagination: {
                     currentPage: page,
-                    totalPages: Math.ceil(totalUsers / limit),
+                    totalPages: Math.max(1, Math.ceil(totalUsers / limit)),
                     totalUsers,
                     limit,
+                },
+                stats: {
+                    total: totalUsers,
+                    active: userSummary.active,
+                    admins: userSummary.admins,
+                    withOrders: usersWithOrdersIds.length,
+                    totalRevenue: orderRevenueAgg[0]?.totalRevenue || 0,
                 },
             });
         } catch (dbError) {

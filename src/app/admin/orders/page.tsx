@@ -58,6 +58,7 @@ type Order = {
   customerEmail: string;
   status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  isPaid: boolean;
   paymentMethod?: string;
   total: number;
   items: number;
@@ -123,6 +124,8 @@ export default function OrdersManagementPage() {
   const [viewingOrder, setViewingOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState("");
   const [newPaymentStatus, setNewPaymentStatus] = useState<Order["paymentStatus"]>("pending");
+  const [newIsPaid, setNewIsPaid] = useState(false);
+  const [updatingOrder, setUpdatingOrder] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -137,6 +140,7 @@ export default function OrdersManagementPage() {
           customerEmail: o.user?.email || "Unknown",
           status: o.status.toLowerCase(),
           paymentStatus: o.paymentStatus || (o.isPaid ? "paid" : "pending"),
+          isPaid: Boolean(o.isPaid),
           paymentMethod: o.paymentMethod || "COD",
           total: o.totalAmount,
           items: o.items.length,
@@ -197,31 +201,38 @@ export default function OrdersManagementPage() {
   };
 
   const handleUpdateStatus = async () => {
-    if (!editingOrder || !newStatus) return;
+    if (!editingOrder || !newStatus || updatingOrder) return;
 
-    const res = await apiClient<any>(`/api/v1/orders/${editingOrder.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        status: newStatus.toUpperCase(),
-        paymentStatus: newPaymentStatus,
-      })
-    });
+    setUpdatingOrder(true);
+    try {
+      const res = await apiClient<any>(`/api/v1/orders/${editingOrder.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: newStatus.toUpperCase(),
+          paymentStatus: newPaymentStatus,
+          isPaid: newIsPaid,
+        })
+      });
 
-    if (res) {
-      setOrders(
-        orders.map((o) =>
-          o.id === editingOrder.id
-            ? {
-                ...o,
-                status: newStatus as Order["status"],
-                paymentStatus: newPaymentStatus,
-                updatedAt: new Date().toISOString(),
-              }
-            : o
-        )
-      );
-      setEditingOrder(null);
-      setNewStatus("");
+      if (res) {
+        setOrders(
+          orders.map((o) =>
+            o.id === editingOrder.id
+              ? {
+                  ...o,
+                  status: newStatus as Order["status"],
+                  paymentStatus: newPaymentStatus,
+                  isPaid: newIsPaid,
+                  updatedAt: new Date().toISOString(),
+                }
+              : o
+          )
+        );
+        setEditingOrder(null);
+        setNewStatus("");
+      }
+    } finally {
+      setUpdatingOrder(false);
     }
   };
 
@@ -229,6 +240,7 @@ export default function OrdersManagementPage() {
     setEditingOrder(order);
     setNewStatus(order.status);
     setNewPaymentStatus(order.paymentStatus);
+    setNewIsPaid(order.isPaid);
   };
 
   if (loading) {
@@ -541,7 +553,10 @@ export default function OrdersManagementPage() {
               <Label htmlFor="new-payment-status">Payment Status</Label>
               <Select
                 value={newPaymentStatus}
-                onValueChange={(value: Order["paymentStatus"]) => setNewPaymentStatus(value)}
+                onValueChange={(value: Order["paymentStatus"]) => {
+                  setNewPaymentStatus(value);
+                  setNewIsPaid(value === "paid");
+                }}
               >
                 <SelectTrigger id="new-payment-status">
                   <SelectValue />
@@ -554,12 +569,35 @@ export default function OrdersManagementPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                id="edit-is-paid"
+                type="checkbox"
+                checked={newIsPaid}
+                onChange={(e) => {
+                  const paid = e.target.checked;
+                  setNewIsPaid(paid);
+                  setNewPaymentStatus(paid ? "paid" : "pending");
+                }}
+                className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
+              />
+              <Label htmlFor="edit-is-paid" className="cursor-pointer">
+                Payment Received (isPaid)
+              </Label>
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingOrder(null)}>
+            <Button
+              variant="outline"
+              onClick={() => setEditingOrder(null)}
+              disabled={updatingOrder}
+            >
               Cancel
             </Button>
-            <Button onClick={handleUpdateStatus}>Update Status</Button>
+            <Button onClick={handleUpdateStatus} disabled={updatingOrder}>
+              {updatingOrder && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Update Status
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

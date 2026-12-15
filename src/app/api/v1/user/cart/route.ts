@@ -79,28 +79,26 @@ export async function POST(req: NextRequest) {
             throw new UnauthorizedError("User account not found. Please re-login.");
         }
 
-        const productExists = await Product.exists({ _id: productId, isActive: true });
-        if (!productExists) {
-            throw new ResourceNotFoundError("Product");
-        }
-
-        const product = await Product.findById(productId).select("stock");
+        const product = await Product.findOne({ _id: productId, isActive: true }).select("stock isActive");
         if (!product) {
             throw new ResourceNotFoundError("Product");
-        }
-
-        // Check stock
-        if (product.stock < quantity) {
-            throw new ValidationError(`Only ${product.stock} items left in stock`);
         }
 
         const cartItemIndex = user.cart.findIndex(
             (item: CartSubdoc) => item.product?.toString() === productId
         );
 
+        const existingCartQty = cartItemIndex > -1 ? Number(user.cart[cartItemIndex].quantity || 0) : 0;
+        const totalRequestedQty = existingCartQty + quantity;
+
+        // Check combined quantity against stock
+        if (totalRequestedQty > product.stock) {
+            throw new ValidationError(`Only ${product.stock} items left in stock`);
+        }
+
         if (cartItemIndex > -1) {
             // Update quantity
-            user.cart[cartItemIndex].quantity += quantity;
+            user.cart[cartItemIndex].quantity = totalRequestedQty;
         } else {
             // Add new item
             user.cart.push({ product: productId, quantity });
@@ -134,7 +132,7 @@ export async function PUT(req: NextRequest) {
             throw new ValidationError("Valid product ID and quantity are required");
         }
 
-        if (quantity < 1) {
+        if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1) {
             // If quantity is 0 or less, consider it a removal request or invalid
             // Let's treat 0 as remove, or throw error. Best to require > 0 here and use DELETE for removal.
             throw new ValidationError("Quantity must be at least 1");
@@ -153,9 +151,12 @@ export async function PUT(req: NextRequest) {
             throw new ResourceNotFoundError("Item not found in cart");
         }
 
-        // Check stock
-        const product = await Product.findById(productId);
-        if (product && product.stock < quantity) {
+        // Verify product is active and has sufficient stock
+        const product = await Product.findOne({ _id: productId, isActive: true }).select("stock isActive");
+        if (!product) {
+            throw new ResourceNotFoundError("Product");
+        }
+        if (product.stock < quantity) {
             throw new ValidationError(`Only ${product.stock} items available`);
         }
 

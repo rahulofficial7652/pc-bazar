@@ -13,20 +13,21 @@ export async function POST(req: Request) {
     // Parse input
     const body = await req.json();
     const { email, password, name } = body;
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
     // Validate required fields
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       throw new ValidationError("Email and password are required");
     }
 
     // Email format validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       throw new ValidationError("Invalid email format");
     }
 
     // Password strength validation
-    if (password.length < 6) {
+    if (typeof password !== "string" || password.length < 6) {
       throw new ValidationError("Password must be at least 6 characters long");
     }
 
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
 
     // Check if user already exists
     try {
-      const existingUser = await User.findOne({ email });
+      const existingUser = await User.findOne({ email: normalizedEmail });
       if (existingUser) {
         throw new DuplicateResourceError("User with this email");
       }
@@ -45,9 +46,9 @@ export async function POST(req: Request) {
 
       // Create user
       const newUser = await User.create({
-        email,
+        email: normalizedEmail,
         password: hashedPassword,
-        name: name || email.split("@")[0], // Default name from email
+        name: (typeof name === "string" && name.trim()) || normalizedEmail.split("@")[0], // Default name from email
         role: "USER",
         isActive: true,
       });

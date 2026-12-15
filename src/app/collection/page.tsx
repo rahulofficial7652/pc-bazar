@@ -26,9 +26,34 @@ export const metadata: Metadata = {
   },
 };
 
-async function getCollections(): Promise<CollectionWithProducts[]> {
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function getCollections(searchQuery: string): Promise<CollectionWithProducts[]> {
   try {
     await connectDB();
+
+    const escaped = searchQuery ? escapeRegex(searchQuery) : "";
+    const matchingCategoryIds = escaped
+      ? await Category.find({
+          isActive: true,
+          name: { $regex: escaped, $options: "i" },
+        }).distinct("_id")
+      : [];
+
+    const productSearchFilter = escaped
+      ? {
+          $or: [
+            { category: { $in: matchingCategoryIds } },
+            { name: { $regex: escaped, $options: "i" } },
+            { description: { $regex: escaped, $options: "i" } },
+            { brand: { $regex: escaped, $options: "i" } },
+            { tags: { $regex: escaped, $options: "i" } },
+          ],
+        }
+      : {};
+
     const collections = await Category.aggregate([
       { $match: { isActive: true } },
       { $sort: { createdAt: -1 } },
@@ -41,10 +66,11 @@ async function getCollections(): Promise<CollectionWithProducts[]> {
               $match: {
                 isActive: true,
                 $expr: { $eq: ["$category", "$$categoryId"] },
+                ...productSearchFilter,
               },
             },
             { $sort: { createdAt: -1 } },
-            { $limit: 4 },
+            { $limit: escaped ? 12 : 4 },
           ],
           as: "products",
         },
@@ -59,7 +85,19 @@ async function getCollections(): Promise<CollectionWithProducts[]> {
   }
 }
 
-export default async function CollectionPage() {
-  const collections = await getCollections();
-  return <CollectionBrowser collections={collections} />;
+export default async function CollectionPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ search?: string }>;
+}) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const searchQuery = resolvedParams.search?.trim() || "";
+  const collections = await getCollections(searchQuery);
+
+  return (
+    <CollectionBrowser
+      collections={collections}
+      searchQuery={searchQuery}
+    />
+  );
 }

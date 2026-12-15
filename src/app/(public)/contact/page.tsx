@@ -26,7 +26,7 @@ export default function ContactPage() {
         <div className="rounded-xl border bg-card p-6 space-y-2">
           <Mail className="h-5 w-5 text-primary" />
           <h2 className="font-semibold">Email Support</h2>
-          <p className="text-sm text-muted-foreground">support@pcbazar.in</p>
+          <p className="text-sm text-muted-foreground">support@pcbazzar.in</p>
         </div>
         <div className="rounded-xl border bg-card p-6 space-y-2">
           <Clock className="h-5 w-5 text-primary" />

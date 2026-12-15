@@ -19,13 +19,14 @@ export const authOptions: NextAuthOptions = {
                     return null;
                 }
 
-                const adminEmail = process.env.ADMIN_EMAIL;
+                const normalizedEmail = credentials.email.trim().toLowerCase();
+                const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
                 const adminPassword = process.env.ADMIN_PASSWORD;
 
                 // 1. Check for Static Admin
                 if (
                     adminEmail && adminPassword &&
-                    credentials.email === adminEmail &&
+                    normalizedEmail === adminEmail &&
                     credentials.password === adminPassword
                 ) {
                     return { id: "admin", name: "Admin", email: adminEmail, role: "ADMIN" as const };
@@ -39,7 +40,7 @@ export const authOptions: NextAuthOptions = {
 
                     await connectDB();
 
-                    const user = await User.findOne({ email: credentials.email });
+                    const user = await User.findOne({ email: normalizedEmail });
 
                     if (!user || !user.password) {
                         return null;
@@ -82,11 +83,16 @@ export const authOptions: NextAuthOptions = {
                 const User = (await import("@/models/user")).default;
                 await connectDB();
 
+                const normalizedEmail = user.email?.trim().toLowerCase();
+                if (!normalizedEmail) {
+                    return false;
+                }
+
                 if (account?.provider === "google") {
-                    const existingUser = await User.findOne({ email: user.email });
+                    const existingUser = await User.findOne({ email: normalizedEmail });
                     if (!existingUser) {
                         await User.create({
-                            email: user.email,
+                            email: normalizedEmail,
                             name: user.name,
                             image: user.image,
                             googleId: profile?.sub || user.id,
@@ -97,10 +103,10 @@ export const authOptions: NextAuthOptions = {
                     }
                 } else if (account?.provider === "credentials") {
                     // Ensure credentials users (including static admin) have a DB entry
-                    const existingUser = await User.findOne({ email: user.email });
+                    const existingUser = await User.findOne({ email: normalizedEmail });
                     if (!existingUser) {
                         await User.create({
-                            email: user.email,
+                            email: normalizedEmail,
                             name: user.name || "Admin",
                             role: (user as { role?: string }).role || "USER",
                             password: "EXTERNAL_AUTH_BYPASS" // Placeholder for external/static accounts
@@ -122,7 +128,7 @@ export const authOptions: NextAuthOptions = {
             if (trigger === "update" && session?.name) {
                 token.name = session.name;
             }
-            const email = user?.email || token.email;
+            const email = (user?.email || token.email)?.trim().toLowerCase();
             if ((account?.provider === "google" || account?.provider === "credentials") && email) {
                 try {
                     const { connectDB } = await import("@/lib/db");

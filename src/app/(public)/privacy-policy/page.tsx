@@ -43,7 +43,7 @@ export default function PrivacyPolicyPage() {
             3. Contact
           </h2>
           <p>
-            For data inquiries or account assistance, contact support@pcbazar.in.
+            For data inquiries or account assistance, contact support@pcbazzar.in.
           </p>
         </section>
       </div>

@@ -48,18 +48,52 @@ type User = {
     cartCount: number;
 };
 
+type UserStats = {
+    total: number;
+    active: number;
+    admins: number;
+    withOrders: number;
+    totalRevenue: number;
+};
+
+type UsersApiResponse = {
+    users: User[];
+    pagination?: {
+        currentPage: number;
+        totalPages: number;
+        totalUsers: number;
+        limit: number;
+    };
+    stats?: UserStats;
+};
+
 export default function UsersManagementPage() {
     const [users, setUsers] = useState<User[]>([]);
+    const [apiStats, setApiStats] = useState<UserStats | null>(null);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
 
-    const fetchUsers = useCallback(async () => {
+    const fetchUsers = useCallback(async (targetPage: number = 1) => {
         setLoading(true);
         try {
-            const data = await apiClient<{ users: User[] } | User[]>("/api/v1/admin/users");
-            if (data) setUsers(Array.isArray(data) ? data : data.users || []);
+            const data = await apiClient<UsersApiResponse | User[]>(
+                `/api/v1/admin/users?page=${targetPage}&limit=20`
+            );
+            if (data) {
+                if (Array.isArray(data)) {
+                    setUsers(data);
+                } else {
+                    setUsers(data.users || []);
+                    if (data.stats) setApiStats(data.stats);
+                    if (data.pagination) {
+                        setTotalPages(data.pagination.totalPages || 1);
+                    }
+                }
+            }
         } catch {
             toast.error("Failed to fetch users");
         } finally {
@@ -68,8 +102,8 @@ export default function UsersManagementPage() {
     }, []);
 
     useEffect(() => {
-        fetchUsers();
-    }, [fetchUsers]);
+        fetchUsers(page);
+    }, [fetchUsers, page]);
 
     const filteredUsers = users.filter((user) => {
         const matchesSearch =
@@ -83,7 +117,7 @@ export default function UsersManagementPage() {
         return matchesSearch && matchesRole && matchesStatus;
     });
 
-    const stats = {
+    const stats = apiStats ?? {
         total: users.length,
         active: users.filter((u) => u.isActive).length,
         admins: users.filter((u) => u.role === "ADMIN").length,
@@ -102,6 +136,14 @@ export default function UsersManagementPage() {
                 users.map((u) =>
                     u.id === userId ? { ...u, isActive: !u.isActive } : u
                 )
+            );
+            setApiStats((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          active: prev.active + (currentStatus ? -1 : 1),
+                      }
+                    : prev
             );
         }
     };
@@ -356,6 +398,31 @@ export default function UsersManagementPage() {
                             </TableBody>
                         </Table>
                     </div>
+                    {totalPages > 1 && (
+                        <div className="flex items-center justify-between pt-4">
+                            <p className="text-sm text-muted-foreground">
+                                Page {page} of {totalPages}
+                            </p>
+                            <div className="flex gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={page <= 1}
+                                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                >
+                                    Previous
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={page >= totalPages}
+                                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                >
+                                    Next
+                                </Button>
+                            </div>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

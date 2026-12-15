@@ -113,7 +113,7 @@ export function EditProductSheet({ product, open, onOpenChange, onSuccess }: Edi
         const payload = {
             name, slug, description, brand,
             price: Number(price),
-            discountPrice: discountPrice ? Number(discountPrice) : undefined,
+            discountPrice: discountPrice !== "" ? Number(discountPrice) : null,
             stock: Number(stock),
             category: categoryId,
             images, isFeatured: Boolean(isFeatured),

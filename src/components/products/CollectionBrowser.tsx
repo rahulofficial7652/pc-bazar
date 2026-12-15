@@ -46,7 +46,7 @@ function ProductRow({
       </div>
 
       <div className="scrollbar-hide -mx-2 flex gap-4 overflow-x-auto px-2 pb-6 sm:grid sm:grid-cols-2 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-        {products.slice(0, 4).map((product) => (
+        {products.map((product) => (
           <ProductCard
             key={product._id}
             product={product}
@@ -60,8 +60,10 @@ function ProductRow({
 
 export function CollectionBrowser({
   collections,
+  searchQuery = "",
 }: {
   collections: CollectionWithProducts[];
+  searchQuery?: string;
 }) {
   const nonEmptyCollections = collections.filter(
     (collection) => Array.isArray(collection.products) && collection.products.length > 0
@@ -78,6 +80,22 @@ export function CollectionBrowser({
             Apne sapno ka workstation taiyar karein. Best components aur guaranteed
             compatibility ke saath.
           </p>
+          {searchQuery && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-muted-foreground">
+                Showing results for{" "}
+                <span className="font-semibold text-foreground">
+                  &ldquo;{searchQuery}&rdquo;
+                </span>
+              </span>
+              <Link
+                href="/collection"
+                className="font-medium text-primary hover:underline"
+              >
+                Clear search
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
@@ -85,10 +103,18 @@ export function CollectionBrowser({
         {nonEmptyCollections.length === 0 ? (
           <div className="py-20 text-center">
             <p className="mb-4 text-lg text-muted-foreground">
-              No products available right now.
+              {searchQuery
+                ? `No products matched "${searchQuery}".`
+                : "No products available right now."}
             </p>
             <p className="text-sm text-muted-foreground">
-              Please check back soon or add products from the admin panel.
+              {searchQuery ? (
+                <Link href="/collection" className="text-primary hover:underline">
+                  View all collections
+                </Link>
+              ) : (
+                "Please check back soon or add products from the admin panel."
+              )}
             </p>
           </div>
         ) : (

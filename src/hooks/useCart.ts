@@ -136,14 +136,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const res = await apiClient<CartItem[]>("/api/v1/user/cart", {
             method: "PUT",
             body: JSON.stringify({ productId, quantity }),
-            silent: true,
         });
 
         if (res) {
             setCart(res);
         } else {
             setCart(oldCart);
-            toast.error("Failed to update quantity");
         }
     }, [userEmail, cart, removeFromCart]);
 

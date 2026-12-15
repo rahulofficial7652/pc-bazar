@@ -77,8 +77,8 @@ export default function AdminProductsPage() {
   const fetchData = async () => {
     setLoading(true);
 
-    // Fetch products
-    const productsRes = await apiClient<any>("/api/v1/products?limit=100");
+    // Fetch products (including inactive products so admin can reactivate them)
+    const productsRes = await apiClient<any>("/api/v1/products?limit=100&includeInactive=true");
     if (productsRes?.products) {
       setProducts(productsRes.products);
       setFilteredProducts(productsRes.products);

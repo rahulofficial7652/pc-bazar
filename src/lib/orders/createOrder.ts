@@ -131,71 +131,38 @@ export async function createOrderForUser({
     }
 
     const totalAmount = Number((subtotal * 1.18).toFixed(2));
-    const normalizedPaymentMethod = paymentMethod === "ONLINE" ? "ONLINE" : "COD";
+    // Store operates on manual payment / Cash on Delivery only
+    const normalizedPaymentMethod = paymentMethod === "COD" || !paymentMethod ? "COD" : "COD";
 
-    // Atomically decrement stock with conditional $gte check; roll back if any subsequent step fails
-    const decremented: Array<{ productId: string; quantity: number }> = [];
+    const order = await Order.create({
+        user: userId,
+        items: orderItems,
+        totalAmount,
+        shippingAddress: {
+            fullName: shippingAddress.fullName.trim(),
+            phone: shippingAddress.phone.trim(),
+            addressLine1: shippingAddress.addressLine1.trim(),
+            addressLine2:
+                typeof shippingAddress.addressLine2 === "string"
+                    ? shippingAddress.addressLine2.trim()
+                    : "",
+            city: shippingAddress.city.trim(),
+            state: shippingAddress.state.trim(),
+            pincode: shippingAddress.pincode.trim(),
+            country:
+                typeof shippingAddress.country === "string" &&
+                shippingAddress.country.trim()
+                    ? shippingAddress.country.trim()
+                    : "India",
+        },
+        paymentMethod: normalizedPaymentMethod,
+        status: "PENDING",
+        paymentStatus: "pending",
+        isPaid: false,
+        stockDeducted: false,
+    });
 
-    try {
-        for (const item of orderItems) {
-            const updatedProduct = await Product.findOneAndUpdate(
-                {
-                    _id: item.product,
-                    isActive: true,
-                    stock: { $gte: item.quantity },
-                },
-                { $inc: { stock: -item.quantity } },
-                { new: true }
-            );
+    await User.findByIdAndUpdate(userId, { $set: { cart: [] } });
 
-            if (!updatedProduct) {
-                throw new ValidationError(`Insufficient stock for ${item.name}`);
-            }
-
-            decremented.push({ productId: item.product, quantity: item.quantity });
-        }
-
-        const order = await Order.create({
-            user: userId,
-            items: orderItems,
-            totalAmount,
-            shippingAddress: {
-                fullName: shippingAddress.fullName.trim(),
-                phone: shippingAddress.phone.trim(),
-                addressLine1: shippingAddress.addressLine1.trim(),
-                addressLine2:
-                    typeof shippingAddress.addressLine2 === "string"
-                        ? shippingAddress.addressLine2.trim()
-                        : "",
-                city: shippingAddress.city.trim(),
-                state: shippingAddress.state.trim(),
-                pincode: shippingAddress.pincode.trim(),
-                country:
-                    typeof shippingAddress.country === "string" &&
-                    shippingAddress.country.trim()
-                        ? shippingAddress.country.trim()
-                        : "India",
-            },
-            paymentMethod: normalizedPaymentMethod,
-            status: "PENDING",
-            paymentStatus: "pending",
-            isPaid: false,
-        });
-
-        await User.findByIdAndUpdate(userId, { $set: { cart: [] } });
-
-        return order;
-    } catch (error) {
-        if (decremented.length > 0) {
-            await Promise.all(
-                decremented.map((entry) =>
-                    Product.updateOne(
-                        { _id: entry.productId },
-                        { $inc: { stock: entry.quantity } }
-                    )
-                )
-            );
-        }
-        throw error;
-    }
+    return order;
 }

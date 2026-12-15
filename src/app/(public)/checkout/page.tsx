@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Loader2, MapPin, Plus, ShoppingCart, CheckCircle2, CreditCard, Truck } from "lucide-react";
+import { Loader2, MapPin, Plus, ShoppingCart, CheckCircle2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/hooks/useCart";
 import { apiClient } from "@/lib/frontend/api-client";
@@ -45,7 +45,6 @@ export default function CheckoutPage() {
     const [addresses, setAddresses] = useState<SavedAddress[]>([]);
     const [addressesLoading, setAddressesLoading] = useState(true);
     const [selectedAddressId, setSelectedAddressId] = useState<string>("");
-    const [paymentMethod, setPaymentMethod] = useState<"COD" | "ONLINE">("COD");
     const [placingOrder, setPlacingOrder] = useState(false);
 
     const [showNewAddressForm, setShowNewAddressForm] = useState(false);
@@ -163,7 +162,7 @@ export default function CheckoutPage() {
                         country: selectedAddress.country || "India",
                     },
                     totalAmount,
-                    paymentMethod,
+                    paymentMethod: "COD",
                 }),
             });
 
@@ -381,46 +380,26 @@ export default function CheckoutPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2">
-                                <CreditCard className="h-5 w-5 text-primary" />
+                                <Truck className="h-5 w-5 text-primary" />
                                 Payment Method
                             </CardTitle>
-                            <CardDescription>Select how you would like to pay</CardDescription>
+                            <CardDescription>
+                                Manual payment and Cash/Pay-on-Delivery only
+                            </CardDescription>
                         </CardHeader>
-                        <CardContent className="grid sm:grid-cols-2 gap-4">
-                            <button
-                                type="button"
-                                onClick={() => setPaymentMethod("COD")}
-                                className={`p-4 rounded-lg border text-left transition-all ${
-                                    paymentMethod === "COD"
-                                        ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                                        : "hover:border-primary/40"
-                                }`}
-                            >
+                        <CardContent>
+                            <div className="p-4 rounded-lg border border-primary ring-2 ring-primary/20 bg-primary/5">
                                 <div className="flex items-center justify-between mb-1">
                                     <span className="font-semibold flex items-center gap-2">
-                                        <Truck className="h-4 w-4" /> Cash on Delivery
+                                        <Truck className="h-4 w-4" />
+                                        Cash / Pay on Delivery (Manual Confirmation)
                                     </span>
-                                    {paymentMethod === "COD" && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                                    <CheckCircle2 className="h-4 w-4 text-primary" />
                                 </div>
-                                <p className="text-xs text-muted-foreground">Pay when your order is delivered</p>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setPaymentMethod("ONLINE")}
-                                className={`p-4 rounded-lg border text-left transition-all ${
-                                    paymentMethod === "ONLINE"
-                                        ? "border-primary ring-2 ring-primary/20 bg-primary/5"
-                                        : "hover:border-primary/40"
-                                }`}
-                            >
-                                <div className="flex items-center justify-between mb-1">
-                                    <span className="font-semibold flex items-center gap-2">
-                                        <CreditCard className="h-4 w-4" /> Online Payment
-                                    </span>
-                                    {paymentMethod === "ONLINE" && <CheckCircle2 className="h-4 w-4 text-primary" />}
-                                </div>
-                                <p className="text-xs text-muted-foreground">UPI, Cards & Netbanking</p>
-                            </button>
+                                <p className="text-xs text-muted-foreground">
+                                    Pay via cash or UPI on delivery; payment status is confirmed manually by our team.
+                                </p>
+                            </div>
                         </CardContent>
                     </Card>
                 </div>

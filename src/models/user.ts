@@ -1,7 +1,7 @@
 import { Schema, models, model } from "mongoose";
 
 const userSchema = new Schema({
-  email: { type: String, required: true, unique: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String },
   googleId: { type: String },
   role: { type: String, default: "USER", enum: ["USER", "ADMIN"] },
