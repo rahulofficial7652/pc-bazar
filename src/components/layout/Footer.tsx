@@ -1,10 +1,19 @@
 import Link from "next/link";
 import Image from "next/image";
 
-export function Footer() {
+export interface FooterCategoryLink {
+  name: string;
+  slug: string;
+}
+
+export function Footer({
+  categories = [],
+}: {
+  categories?: FooterCategoryLink[];
+}) {
   return (
     <footer className="border-t bg-background">
-      <div className="mx-auto max-w-7xl px-6 py-16 grid gap-12 md:grid-cols-3">
+      <div className="mx-auto max-w-7xl px-6 py-16 grid gap-12 md:grid-cols-4">
         {/* BRAND */}
         <div className="flex flex-col items-center text-center md:items-start md:text-left">
           <Link href="/" className="flex items-center gap-2">
@@ -32,27 +41,44 @@ export function Footer() {
                 All Products
               </Link>
             </li>
+            {categories.map((cat) => (
+              <li key={cat.slug}>
+                <Link
+                  href={`/collection/category/${cat.slug}`}
+                  className="hover:text-foreground transition-colors"
+                >
+                  {cat.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* COMPANY */}
+        <div className="text-center md:text-left">
+          <h4 className="text-sm font-semibold text-foreground">Company</h4>
+          <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             <li>
-              <Link href="/cart" className="hover:text-foreground transition-colors">
-                Shopping Cart
+              <Link href="/about" className="hover:text-foreground transition-colors">
+                About Us
               </Link>
             </li>
             <li>
-              <Link href="/wishlist" className="hover:text-foreground transition-colors">
-                Wishlist
+              <Link href="/contact" className="hover:text-foreground transition-colors">
+                Contact
               </Link>
             </li>
             <li>
-              <Link href="/checkout" className="hover:text-foreground transition-colors">
-                Checkout
+              <Link href="/account/orders" className="hover:text-foreground transition-colors">
+                Track Orders
               </Link>
             </li>
           </ul>
         </div>
 
-        {/* ACCOUNT */}
+        {/* LEGAL & ACCOUNT */}
         <div className="text-center md:text-left">
-          <h4 className="text-sm font-semibold text-foreground">Account</h4>
+          <h4 className="text-sm font-semibold text-foreground">Account &amp; Legal</h4>
           <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
             <li>
               <Link href="/account" className="hover:text-foreground transition-colors">
@@ -60,18 +86,13 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/account/orders" className="hover:text-foreground transition-colors">
-                My Orders
+              <Link href="/cart" className="hover:text-foreground transition-colors">
+                Shopping Cart
               </Link>
             </li>
             <li>
-              <Link href="/account/addresses" className="hover:text-foreground transition-colors">
-                Saved Addresses
-              </Link>
-            </li>
-            <li>
-              <Link href="/account/profile" className="hover:text-foreground transition-colors">
-                Profile
+              <Link href="/privacy-policy" className="hover:text-foreground transition-colors">
+                Privacy Policy
               </Link>
             </li>
           </ul>

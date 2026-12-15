@@ -3,11 +3,19 @@
 import { SessionProvider } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { Footer, type FooterCategoryLink } from "@/components/layout/Footer";
 import { CartProvider } from "@/hooks/useCart";
 import { WishlistProvider } from "@/hooks/useWishlist";
 
-export default function LayoutManager({ children }: { children: React.ReactNode }) {
+interface LayoutManagerProps {
+  children: React.ReactNode;
+  footerCategories?: FooterCategoryLink[];
+}
+
+export default function LayoutManager({
+  children,
+  footerCategories = [],
+}: LayoutManagerProps) {
   const pathname = usePathname();
 
   const hideNav =
@@ -24,10 +32,9 @@ export default function LayoutManager({ children }: { children: React.ReactNode 
           <main className={!hideNav ? "pt-14 min-h-[calc(100vh-3.5rem)]" : "min-h-screen"}>
             {children}
           </main>
-          {!hideNav && <Footer />}
+          {!hideNav && <Footer categories={footerCategories} />}
         </WishlistProvider>
       </CartProvider>
     </SessionProvider>
   );
 }
-
