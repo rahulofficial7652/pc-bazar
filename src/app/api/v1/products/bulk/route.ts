@@ -5,6 +5,11 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Product } from "@/models/product";
 import { ApiResponse } from "@/lib/utils/apiResponse";
+import { deleteCloudinaryImages } from "@/lib/cloudinary/deleteImages";
+import {
+  collectProductImageUrls,
+  filterUnreferencedProductImageUrls,
+} from "@/lib/cloudinary/productImages";
 import {
   handleRouteError,
   UnauthorizedError,
@@ -47,21 +52,37 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     try {
+      if (action === "delete") {
+        const productsToDelete = await Product.find({ _id: { $in: ids } })
+          .select("images")
+          .lean();
+        const imageUrls = collectProductImageUrls(productsToDelete);
+
+        const result = await Product.deleteMany({ _id: { $in: ids } });
+
+        if (imageUrls.length > 0) {
+          const unreferencedUrls =
+            await filterUnreferencedProductImageUrls(imageUrls);
+          if (unreferencedUrls.length > 0) {
+            await deleteCloudinaryImages(unreferencedUrls);
+          }
+        }
+
+        return ApiResponse.success(
+          { deletedCount: result.deletedCount, action },
+          `${result.deletedCount} products deleted`
+        );
+      }
+
       const isActive = action === "activate";
-      // Soft-delete aligns with DELETE /api/v1/products/[id] and preserves order history references
       const result = await Product.updateMany(
         { _id: { $in: ids } },
         { $set: { isActive } }
       );
 
-      const message =
-        action === "delete"
-          ? `${result.modifiedCount} products deleted`
-          : `${result.modifiedCount} products ${isActive ? "activated" : "deactivated"}`;
-
       return ApiResponse.success(
         { modifiedCount: result.modifiedCount, action },
-        message
+        `${result.modifiedCount} products ${isActive ? "activated" : "deactivated"}`
       );
     } catch (dbError) {
       throw new DatabaseError("Failed to execute bulk product update", {

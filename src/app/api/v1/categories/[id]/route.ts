@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { Category } from "@/models/category";
 import { connectDB } from "@/lib/db";
 import { ApiResponse } from "@/lib/utils/apiResponse";
+import { deleteCloudinaryImages } from "@/lib/cloudinary/deleteImages";
 import {
   handleRouteError,
   UnauthorizedError,
@@ -143,6 +144,11 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     // Soft Delete
     category.isActive = false;
     await category.save();
+
+    const categoryImage = (category as { image?: unknown }).image;
+    if (typeof categoryImage === "string" && categoryImage.trim()) {
+      await deleteCloudinaryImages([categoryImage]);
+    }
 
     return ApiResponse.success({ id }, "Category deleted successfully");
   } catch (error) {

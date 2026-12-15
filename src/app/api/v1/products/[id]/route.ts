@@ -5,6 +5,11 @@ import { authOptions } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Product } from "@/models/product";
 import { ApiResponse } from "@/lib/utils/apiResponse";
+import { deleteCloudinaryImages } from "@/lib/cloudinary/deleteImages";
+import {
+  collectProductImageUrls,
+  filterUnreferencedProductImageUrls,
+} from "@/lib/cloudinary/productImages";
 import {
   handleRouteError,
   ForbiddenError,
@@ -112,6 +117,15 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       }
     }
 
+    if (updateData.images !== undefined && !Array.isArray(updateData.images)) {
+      throw new ValidationError("Images must be an array of URLs");
+    }
+
+    const shouldCleanRemovedImages = Array.isArray(updateData.images);
+    const previousImageUrls = shouldCleanRemovedImages
+      ? collectProductImageUrls(existingProduct)
+      : [];
+
     // Sanitize and enforce discountPrice < price using existing values when partial
     if (body.price !== undefined || body.discountPrice !== undefined) {
       let finalPrice =
@@ -158,6 +172,20 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         throw new ResourceNotFoundError("Product");
       }
 
+      if (shouldCleanRemovedImages) {
+        const nextImageUrlSet = new Set(collectProductImageUrls(updatedProduct));
+        const removedImageUrls = previousImageUrls.filter(
+          (url) => !nextImageUrlSet.has(url)
+        );
+        if (removedImageUrls.length > 0) {
+          const unreferencedUrls =
+            await filterUnreferencedProductImageUrls(removedImageUrls);
+          if (unreferencedUrls.length > 0) {
+            await deleteCloudinaryImages(unreferencedUrls);
+          }
+        }
+      }
+
       return ApiResponse.success(updatedProduct, "Product updated successfully");
     } catch (dbError) {
       if (dbError instanceof ResourceNotFoundError) {
@@ -170,7 +198,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 }
 
-// SOFT DELETE a product by ID
+export async function PATCH(req: NextRequest, context: RouteParams) {
+  return PUT(req, context);
+}
+
+// DELETE a product by ID and clean up associated Cloudinary images
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
     await connectDB();
@@ -189,16 +221,21 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       throw new ForbiddenError("Admin access required to delete products");
     }
 
-    // Soft delete with error handling
     try {
-      const deletedProduct = await Product.findByIdAndUpdate(
-        id,
-        { isActive: false },
-        { new: true }
-      );
-
-      if (!deletedProduct) {
+      const existingProduct = await Product.findById(id);
+      if (!existingProduct) {
         throw new ResourceNotFoundError("Product");
+      }
+
+      const imageUrlsToDelete = collectProductImageUrls(existingProduct);
+      await Product.findByIdAndDelete(id);
+
+      if (imageUrlsToDelete.length > 0) {
+        const unreferencedUrls =
+          await filterUnreferencedProductImageUrls(imageUrlsToDelete);
+        if (unreferencedUrls.length > 0) {
+          await deleteCloudinaryImages(unreferencedUrls);
+        }
       }
 
       return ApiResponse.success(
